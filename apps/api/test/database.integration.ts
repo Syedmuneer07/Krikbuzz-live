@@ -1,3 +1,9 @@
+import request from "supertest";
+import { randomBytes } from "node:crypto";
+import { createApp } from "../src/app.js";
+import { envSchema } from "../src/env.js";
+import { repository } from "../src/modules/auth/repository.js";
+import { AuthResponseSchema } from "@krikbuzz/shared";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -27,6 +33,52 @@ export async function runIntegration(url: string) {
     }
   }
   try {
+    await test("concurrent fan signup and authenticated database session", async () => {
+      const config = envSchema.parse({
+        NODE_ENV: "test",
+        AUTH_ENABLED: "true",
+        JWT_SECRET: randomBytes(32).toString("hex"),
+        BCRYPT_ROUNDS: "10",
+        LOG_LEVEL: "silent",
+      });
+      const app = createApp(
+        config,
+        undefined,
+        undefined,
+        repository(() => db),
+      );
+      const email = randomUUID() + "@example.invalid",
+        password = randomBytes(24).toString("hex");
+      const create = (address: string) =>
+        request(app)
+          .post("/api/auth/signup")
+          .send({ name: "Isolated Fan", email: address, password });
+      const results = await Promise.all([
+        create(email),
+        create(email.toUpperCase()),
+      ]);
+      assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+      assert(
+        AuthResponseSchema.safeParse(
+          results.find((r) => r.status === 201)?.body,
+        ).success,
+      );
+      const user = await db.user.findUniqueOrThrow({ where: { email } });
+      assert(
+        user.role === "FAN" &&
+          user.passwordHash.startsWith("$2") &&
+          user.passwordHash !== password,
+      );
+      const response = await request(app)
+        .post("/api/auth/login")
+        .send({ email, password })
+        .expect(200);
+      const auth = AuthResponseSchema.parse(response.body);
+      await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", "Bearer " + auth.token)
+        .expect(200, { user: auth.user });
+    });
     await test("idempotent seed", async () => {
       await seed(db);
       const snapshot = () =>

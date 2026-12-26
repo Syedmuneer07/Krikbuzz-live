@@ -15,3 +15,10 @@
 - Prisma 7 generates ESM TypeScript into the API workspace. SQL migrations carry partial indexes, triggers and checks that need PostgreSQL semantics.
 - A permanent match owns the replay counter. Distinct cycle and innings identities preserve historical predictions even when over numbers repeat.
 - Liveness stays independent of database readiness so a database outage does not trigger needless process restarts.
+
+## Authentication
+
+- Use asynchronous bcrypt with a byte ceiling so two passwords cannot differ only in truncated input.
+- Sign short-lived identity claims and reload the user for every protected request. This costs one read but makes role changes effective immediately.
+- A single database insert settles signup races. An insert-only operator command separates admin creation from public registration.
+- In-memory tokens trade persistence across refresh for less durable exposure. Browser route guards help navigation while Express enforces access.

@@ -4,9 +4,9 @@ India AI Open, Round 2 · Full Stack Developer · Build. Deadline 27 December 20
 
 The competition calls for an always-running cricket demo, real-time scores and commentary, reliable replay, predictions, rankings, moderated chat and grounded AI answers. [Competition contract](docs/API_CONTRACT.md) · [Roadmap](docs/IMPLEMENTATION_PLAN.md)
 
-## Step 2 status
+## Step 3 status
 
-The development dashboard checks public HTTP liveness every 30 seconds. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Authentication, scoring, simulation, sockets, fan features and AI are planned.
+The development dashboard checks public HTTP liveness every 30 seconds. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Scoring, simulation, sockets, fan features and AI are planned.
 
 The npm workspaces form a modular monolith. React, Vite, Tailwind v4, React Router, TanStack Query, Zustand and Lucide power the browser. Express 5 uses Helmet, CORS and Pino. Both consume strict TypeScript and Zod contracts. The ws library is installed for later. Prisma 7 connects to Neon PostgreSQL through the pg adapter.
 
@@ -22,7 +22,11 @@ npm run dev
 
 Open http://localhost:5173 and inspect http://localhost:5000/api/health. Stop with Ctrl+C. The copy is optional. Skip it if the file exists. The API loads apps/api/.env relative to its module from source or dist. Process variables win. Startup rejects invalid ports, non-origin URLs, invalid log levels and flags other than true or false.
 
-Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Their flags and the JWT, Redis and AI settings are reserved and cannot activate those features yet. Leave secrets blank. Never publish .env or use the Compose password outside local development.
+Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Their flags and the Redis and AI settings are reserved and cannot activate those features yet. Leave secrets blank. Never publish .env or use the Compose password outside local development.
+
+## Fan accounts
+
+The public dashboard works without an account. For /register, /login and /profile, follow [authentication setup](docs/AUTHENTICATION.md) to configure a stable random JWT_SECRET and enable AUTH_ENABLED and DATABASE_ENABLED in apps/api/.env. Production requires these settings. Signing in lasts until logout, refresh or token expiry. Use npm run admin:create only for intentional development provisioning on a verified target.
 
 ## Commands
 

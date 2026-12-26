@@ -6,6 +6,10 @@ One modular monolith has three workspace boundaries. packages/shared exports exe
 
 Vite forwards relative /api and /ws requests locally. In production Express handles API requests first, reserves /ws, then serves web/dist. Extensionless HTML navigation falls back to index.html. Missing assets return 404. Only one origin is needed.
 
+## Accounts
+
+The [auth module](AUTHENTICATION.md) separates HTTP routes, service logic, password and token helpers, and the Prisma user repository. PostgreSQL supplies current roles for every protected request. The public dashboard is independent of the memory-only browser session.
+
 ## Planned data flow
 
 1. HTTP controllers validate input and delegate to domain services. REST provides snapshots, history and commands. WebSocket carries ordered updates. All internal timestamps use UTC.

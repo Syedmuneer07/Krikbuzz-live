@@ -1,4 +1,3 @@
-@"
 
 # AI development tools
 .agents/
@@ -17,6 +16,7 @@ node_modules/
 # Build outputs
 dist/
 coverage/
+.early.coverage/
 *.tsbuildinfo
 
 # Prisma generated client
@@ -24,4 +24,6 @@ apps/api/src/generated/prisma/
 
 # Logs
 *.log
-"@ | Add-Content .gitignore
+# Local database and browser test artifacts
+.tmp/
+*.pw

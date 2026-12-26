@@ -35,3 +35,25 @@ Show schema.prisma, then the custom SQL at the end of the initial migration. Tra
 12. **Why use a job table?** Atomic insertion with a delivery supports deferred processing, retries and unique targets.
 13. **What makes seeding repeatable?** Stable team and match keys plus unique roster slots avoid duplicate writes and preserve existing state.
 14. **How do we verify rollback?** A transaction creates a fixture message and throws. The test checks that the row is absent.
+
+## Step 3 walkthrough
+
+Start with the public dashboard, then demonstrate registration, profile and logout on an isolated test database. Show the shared schemas, service, repository and middleware in that order. Avoid showing authorization headers or token values.
+
+1. **Why strict request schemas?** They reject privilege injection and unknown fields before persistence.
+2. **Why normalize email?** Signup, login and PostgreSQL must agree on account identity.
+3. **What resolves concurrent signups?** The unique index accepts one insert. The other produces a 409.
+4. **Why asynchronous bcrypt?** CPU-intensive hashing runs outside the JavaScript event loop.
+5. **Why count password bytes?** Unicode characters can occupy several bytes. Bcrypt accepts at most 72 input bytes.
+6. **Why a dummy comparison?** Unknown emails should also incur bcrypt work.
+7. **What does the JWT contain?** A UUID subject, token ID, issuer, audience, issue time and expiry.
+8. **How do you prevent algorithm substitution?** Verification allows HS256 only and requires a valid signature.
+9. **Why validate claims after verification?** Signed data still needs the expected shape, subject and lifetime.
+10. **What happens after demotion?** The next protected request loads the updated role from PostgreSQL.
+11. **When do 401, 403 and 503 apply?** Missing identity, insufficient permission and unavailable infrastructure respectively.
+12. **How are admins created?** An operator uses a guarded insert-only development command with a hidden password prompt.
+13. **What prevents token leakage to another origin?** Relative API paths, same-origin fetch mode and blocked redirects.
+14. **What happens on logout?** The browser discards session and cached data. Copies of a JWT can survive until expiry.
+15. **Why does refresh require login?** No JWT is persisted in browser storage.
+16. **How do limits scale?** In-process counters cover one instance. Multiple instances need a shared store.
+17. **How is the return path secured?** Only the known profile path is accepted. Other values resolve to the homepage.
