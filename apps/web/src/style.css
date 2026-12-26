@@ -1,0 +1,19 @@
+@import "tailwindcss";
+body {
+  background:
+    radial-gradient(ellipse at top right, #103333, transparent 55%), #080e1b;
+  color: #f8fafc;
+  font-family: system-ui, sans-serif;
+}
+button:enabled {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: background-color 0.15s;
+  }
+}

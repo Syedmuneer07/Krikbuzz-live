@@ -1,0 +1,14 @@
+# Implementation plan
+
+1. Foundation — workspaces, health, dashboard, CI and documentation. Complete.
+2. Database — Neon configuration, Prisma 7 schema, migration, seed, readiness and isolated tests. Current scope ends here.
+3. Authentication — signup, login, bearer tokens and roles.
+4. Cricket engine — authoritative scoring and ball contracts.
+5. Simulator — continuous demo cycles and durable sequence allocation.
+6. WebSocket and replay — ordered catch-up and reconnect tests.
+7. Predictions and leaderboard — unique entries and transactional settlement.
+8. Chat and moderation — message handling and moderation decisions.
+9. AI commentary and grounded Q&A — asynchronous generation against persisted facts.
+10. Frontend product implementation — match centre and fan interactions.
+11. Scaling and optional features — measure bottlenecks and evaluate Redis.
+12. Deployment, testing and walkthrough — production verification and demonstration.

@@ -1,0 +1,48 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "shared": "npm run build -w @krikbuzz/shared",
+    "dev": "npm run shared && concurrently -k \"tsc -p packages/shared --watch\" \"npm run dev -w @krikbuzz/api\" \"npm run dev -w @krikbuzz/web\"",
+    "dev:web": "npm run shared && concurrently -k \"tsc -p packages/shared --watch\" \"npm run dev -w @krikbuzz/web\"",
+    "dev:api": "npm run shared && concurrently -k \"tsc -p packages/shared --watch\" \"npm run dev -w @krikbuzz/api\"",
+    "build": "npm run shared && npm run build -w @krikbuzz/api && npm run build -w @krikbuzz/web",
+    "typecheck": "npm run shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run shared && npm run db:generate && vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "start": "npm start -w @krikbuzz/api",
+    "db:generate": "npm run db:generate -w @krikbuzz/api",
+    "db:validate": "npm run db:validate -w @krikbuzz/api",
+    "db:migrate": "npm run db:migrate -w @krikbuzz/api",
+    "db:deploy": "npm run db:deploy -w @krikbuzz/api",
+    "db:seed": "npm run db:seed -w @krikbuzz/api",
+    "db:studio": "npm run db:studio -w @krikbuzz/api",
+    "db:check": "npm run db:check -w @krikbuzz/api",
+    "test:db": "npm run test:db -w @krikbuzz/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^6.0.0",
+    "eslint": "^10.17.0",
+    "typescript-eslint": "^8.77.0",
+    "prettier": "^3.10.3",
+    "vitest": "^5.1.2",
+    "supertest": "^7.3.2",
+    "@types/supertest": "^7.2.1",
+    "@types/node": "^24",
+    "tsx": "^4.23.16",
+    "@eslint/js": "^10"
+  }
+}
