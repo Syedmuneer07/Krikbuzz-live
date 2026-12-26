@@ -30,7 +30,7 @@ The shared workspace validates the same inputs in the browser and API. The serve
 2. Login selects the user and hash by normalized email. A missing user still incurs comparison against a dummy hash at the configured cost. Both failure paths return the same 401. This reduces timing differences without promising constant response times.
 3. Both successes sign HS256 access tokens with UUID subject and token ID, issued time, expiration, issuer krikbuzz-api and audience krikbuzz-web. No role or contact details are embedded.
 4. authenticate requires exactly one Bearer header. It verifies the algorithm, signature, issuer, audience, timestamps, subject and strict claim shape. It fetches the current user by ID and maps the database role. A missing user returns 401. A database outage returns 503.
-5. authorize checks the allowed roles against that current user. Missing authentication returns 401 and insufficient permission returns 403. The future simulation handler must chain authenticate and authorize("admin"). No simulation or role-edit route exists.
+5. authorize checks the allowed roles against that current user. Missing authentication returns 401 and insufficient permission returns 403. The simulation handler chains authenticate and authorize("admin"). No role-edit route exists.
 
 Sensitive responses carry Cache-Control no-store. Request logging omits bodies, headers and query strings. Keep error monitoring and reverse proxy logs equally restricted.
 

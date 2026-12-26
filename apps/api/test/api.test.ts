@@ -13,7 +13,7 @@ it("serves exact public health with request ID", async () => {
 });
 it("leaves planned routes unavailable", async () => {
   await request(app)
-    .get("/api/matches")
+    .get("/api/matches/demo/leaderboard")
     .expect(404)
     .expect("Content-Type", /json/);
 });

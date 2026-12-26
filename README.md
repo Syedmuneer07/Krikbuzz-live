@@ -4,9 +4,9 @@ India AI Open, Round 2 · Full Stack Developer · Build. Deadline 27 December 20
 
 The competition calls for an always-running cricket demo, real-time scores and commentary, reliable replay, predictions, rankings, moderated chat and grounded AI answers. [Competition contract](docs/API_CONTRACT.md) · [Roadmap](docs/IMPLEMENTATION_PLAN.md)
 
-## Step 3 status
+## Steps 4?6 status
 
-The development dashboard checks public HTTP liveness every 30 seconds. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Scoring, simulation, sockets, fan features and AI are planned.
+The public match centre renders the demo scoreboard, scorecard and delivery feed from a PostgreSQL snapshot and native WebSocket replay. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Server-authoritative scoring, looping simulation and public replay are implemented. Predictions, chat, rankings and AI generation are planned.
 
 The npm workspaces form a modular monolith. React, Vite, Tailwind v4, React Router, TanStack Query, Zustand and Lucide power the browser. Express 5 uses Helmet, CORS and Pino. Both consume strict TypeScript and Zod contracts. The ws library is installed for later. Prisma 7 connects to Neon PostgreSQL through the pg adapter.
 
@@ -22,7 +22,15 @@ npm run dev
 
 Open http://localhost:5173 and inspect http://localhost:5000/api/health. Stop with Ctrl+C. The copy is optional. Skip it if the file exists. The API loads apps/api/.env relative to its module from source or dist. Process variables win. Startup rejects invalid ports, non-origin URLs, invalid log levels and flags other than true or false.
 
-Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Their flags and the Redis and AI settings are reserved and cannot activate those features yet. Leave secrets blank. Never publish .env or use the Compose password outside local development.
+Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Redis and AI processing remain unimplemented. Leave secrets blank. Never publish .env or use the Compose password outside local development.
+
+## Run the live demo
+
+Follow [database setup](docs/DATABASE.md) on a verified development branch. Run npm run db:migrate and npm run db:seed if needed. Set DATABASE_ENABLED=true, SIMULATOR_ENABLED=true, DEMO_MATCH_ID=demo and SIMULATOR_INTERVAL_MS=2000 in apps/api/.env. Restart npm run dev. The simulator appends persistent balls and jobs even with no fans connected. Set the simulator flag false and restart to pause scheduled writes.
+
+Use the default Vite port 5173 and API port 5000. To isolate another local instance, set WEB_PORT and PORT in the shell and set CLIENT_ORIGIN to the corresponding browser origin. Production should set CLIENT_ORIGIN to its public HTTPS origin. The public dashboard does not require login.
+
+See [scoring](docs/CRICKET_ENGINE.md), [scheduler](docs/SIMULATOR.md), [socket recovery](docs/WEBSOCKET.md) and [local load checks](docs/LOAD_TESTING.md). Use npm run test:db only on a verified test database, then npm run test:load on a dedicated local test server.
 
 ## Fan accounts
 

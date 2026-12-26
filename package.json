@@ -31,7 +31,8 @@
     "db:studio": "npm run db:studio -w @krikbuzz/api",
     "db:check": "npm run db:check -w @krikbuzz/api",
     "test:db": "npm run shared && npm run test:db -w @krikbuzz/api",
-    "admin:create": "npm run shared && npm run admin:create -w @krikbuzz/api"
+    "admin:create": "npm run shared && npm run admin:create -w @krikbuzz/api",
+    "test:load": "npm run shared && npm run test:load -w @krikbuzz/api"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

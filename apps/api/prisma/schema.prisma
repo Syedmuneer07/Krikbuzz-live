@@ -124,6 +124,7 @@ model Player {
 }
 
 model Match {
+  nextDeliveryAt DateTime? @db.Timestamptz(3)
   id         String      @id
   title      String
   status     MatchStatus @default(SCHEDULED)

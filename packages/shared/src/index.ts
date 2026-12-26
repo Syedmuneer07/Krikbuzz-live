@@ -51,3 +51,5 @@ export type LoginRequest = z.infer<typeof LoginSchema>;
 export type PublicUser = z.infer<typeof PublicUserSchema>;
 export type AuthenticatedUser = PublicUser;
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export * from "./match.js";

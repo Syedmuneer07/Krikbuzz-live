@@ -1,3 +1,4 @@
+import { matchRoutes, type Feed } from "./matches/routes.js";
 import express, { type ErrorRequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -72,6 +73,7 @@ export function createApp(
   logger = createLogger(config),
   check = probe,
   users = repository(() => database(config)),
+  feed: Feed = { db: () => database(config), publish: () => {} },
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -120,7 +122,12 @@ export function createApp(
       clearTimeout(timer);
     }
   });
-  app.use("/api/auth", authRoutes(config, authService(config, users)));
+  const auth = authService(config, users);
+  app.use("/api/auth", authRoutes(config, auth));
+  app.use(
+    "/api/matches",
+    matchRoutes(feed, auth, config.SIMULATOR_INTERVAL_MS),
+  );
   app.use(["/api", "/ws"], (_req, res) =>
     res.status(404).json(failure("NOT_FOUND", "Route not found")),
   );

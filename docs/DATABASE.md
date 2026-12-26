@@ -75,12 +75,16 @@ All primary keys are UUIDs except Match.id (stable text) and Innings.id (auto-in
 - ChatMessage stores approved text up to 500 characters. The match and timestamp index serves chat history. Discard rejected text before persistence.
 - AiJob has exactly one matching target. Unique nullable foreign keys prevent repeated commentary or summary jobs. The status and availableAt index supports due work. Future workers can claim rows using FOR UPDATE SKIP LOCKED, update attempts and lockedAt, then commit before invoking a provider. Store only sanitized errors.
 
-## Future transaction boundaries
+## Delivery transaction and future prediction boundary
 
-**Delivery** — Within one PostgreSQL transaction, lock Match FOR UPDATE, atomically increment currentSeq with UPDATE RETURNING, then lock CricketOver FOR UPDATE. Transition OPEN to IN_PROGRESS before the first delivery, closing predictions. Insert the server-calculated ball and snapshot. Update innings and over aggregates, enqueue commentary and settle predictions if the over ends. Record settledAt in the same transaction. Commit before broadcasting. Any failure rolls back allocation, ball and settlement together. Compute over display from quotient and remainder by six, never a stored decimal.
+**Delivery** — Within one PostgreSQL transaction, lock Match FOR UPDATE, atomically increment currentSeq with UPDATE RETURNING, then lock CricketOver FOR UPDATE. Transition OPEN to IN_PROGRESS before the first delivery, closing predictions. Insert the server-calculated ball and snapshot. Update innings and over aggregates, enqueue commentary and close the over if needed. Step 7 will settle predictions and record settledAt in the same transaction. Commit before broadcasting. Any failure rolls back allocation, ball and settlement together. Compute over display from quotient and remainder by six, never a stored decimal.
 
 **Prediction** — Resolve the match and global innings ID, verify cycle membership, lock the requested over FOR UPDATE, recheck OPEN, insert the authenticated fan's bucket with no points, rely on the unique pair and commit. The same lock orders submission against the first delivery. A later service handles conflicts and calculates points on the server.
 
 ## Testing
 
 npm run test is offline after installation and generation. For npm run test:db verify a dedicated test branch and set both test variables. The command validates isolation, applies migrations to that target, checks history and runs real constraint and concurrency tests. Local databases on a shared loopback server must have different names. Test fixtures persist under random identifiers for inspection. Never use a production clone. Tests do not truncate or delete application data.
+
+## Delivery deadline migration
+
+20261226000100_delivery_deadline adds nullable Match.nextDeliveryAt with timezone and millisecond precision. No backfill or history rewrite is needed. Writers lock the parent row and check database time before scheduling. Public snapshots use repeatable read across the latest cycle, teams, recent window and prior result. The indexed match sequence range supports both HTTP and WebSocket history.

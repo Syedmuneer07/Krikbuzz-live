@@ -1,3 +1,4 @@
+import { liveIntegration } from "./live.integration.js";
 import request from "supertest";
 import { randomBytes } from "node:crypto";
 import { createApp } from "../src/app.js";
@@ -246,6 +247,7 @@ SELECT gen_random_uuid(),$1,"cricketOverId",seq,2,"strikerId","nonStrikerId","bo
     await test("duplicate prediction", async () => {
       await assert.rejects(predict(), { code: "P2002" });
     });
+    await liveIntegration(db, url, test);
     console.log(passed, "database tests passed");
   } finally {
     await Promise.all([db.$disconnect(), pool.end()]);

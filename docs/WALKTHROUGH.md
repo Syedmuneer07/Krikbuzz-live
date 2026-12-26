@@ -14,7 +14,7 @@ Run npm run dev, open the dashboard and inspect GET /api/health in the network p
 8. **How do you trace a request safely?** Correlate X-Request-Id with structured logs. Serializers omit bodies, URLs and headers.
 9. **Why reserve API paths first?** A missing endpoint must return JSON 404 even when a browser requests HTML.
 10. **How does shutdown finish?** SIGINT or SIGTERM stops acceptance and drains connections with a ten-second upper bound.
-11. **What prevents fabricated scores?** No score UI or match response exists. The future engine will derive scores from durable deliveries.
+11. **What prevents fabricated scores?** The dashboard renders only committed server scores and delivery events.
 12. **What happens if AI is down?** No AI calls exist today. Planned workers consume committed data independently of scoring.
 
 ## Step 2 walkthrough
@@ -57,3 +57,30 @@ Start with the public dashboard, then demonstrate registration, profile and logo
 15. **Why does refresh require login?** No JWT is persisted in browser storage.
 16. **How do limits scale?** In-process counters cover one instance. Multiple instances need a shared store.
 17. **How is the return path secured?** Only the known profile path is accepted. Other values resolve to the homepage.
+
+## Steps 4?6 walkthrough
+
+Open the dashboard in two browser windows. Watch the same sequence arrive, take one window offline, then restore it. Inspect the ordered frame numbers. Show the pure scoring tests, match row lock, commit boundary, shared replay serializer and local load harness.
+
+1. **How does a disconnected fan recover all missed balls?** The browser connects with its last applied seq. The server reads every larger committed sequence in order.
+2. **What stops live deliveries overtaking replay?** A busy peer advances a target watermark. Only its replay loop sends until it reaches that watermark.
+3. **What if a transaction fails?** PostgreSQL rolls back the match counter, deadline, delivery, jobs and aggregates together.
+4. **What if the server crashes after commit but before broadcast?** A surviving hub reconciles from storage. After a full restart sockets reconnect using their last applied cursor.
+5. **What would break first at 100,000 fans?** Socket memory, network bandwidth and single-process fan-out are likely constraints. Measure before sizing. The local test covers only 50 clients.
+6. **How would Redis help?** Publish committed notifications to subscribed gateway instances. Each fans out locally and fills gaps from PostgreSQL.
+7. **How do you calculate overs and run rate?** Divide legal balls by six for complete overs and use the remainder for the suffix. Run rate equals six times runs divided by legal deliveries.
+8. **Why exclude AI from scoring?** Network calls and model latency could hold locks and miss deadlines. Persist a job in the write transaction and process later.
+9. **Why a match-level sequence?** The permanent demo ID spans cycles, so an innings-local or cycle-local counter would make reconnect cursors ambiguous.
+10. **How do two schedulers coordinate?** Lock the match and compare its next deadline to database time. A second writer sees the committed deadline.
+11. **Why avoid an asynchronous interval?** Slow attempts could overlap. The next timeout accounts for elapsed processing time.
+12. **Why use repeatable read?** The snapshot sequence, participants and delivery window must describe one committed view.
+13. **What closes the prediction window?** The first delivery transitions the locked over to IN_PROGRESS, even a wide.
+14. **How does a winning wide behave?** The penalty reaches the target immediately without consuming a legal ball.
+15. **What happens on a sixth-ball single?** The single and change of ends cancel each other.
+16. **How is a run-out recorded?** It increments the team wicket count without crediting the bowler.
+17. **What prevents unbounded replay memory?** Batch queries, one target cursor per socket, a send budget and reconnectable closure.
+18. **How do you handle stale data?** Ignore old sequences and accept a socket snapshot only at the processed cursor.
+19. **What happens at a tie?** Persist a completed cycle with no winner. Start a fresh cycle under the same match ID.
+20. **How are load latencies measured?** Publication and receipt use the same monotonic process clock. Only newly committed balls count.
+21. **How does admin stepping work?** Verify the Bearer token and current admin role, then use the same transaction with an explicit manual flag.
+22. **How do we preserve old score snapshots?** Immutable delivery fields store runs, wickets and legal balls after the event. Replay reads these fields independently of the current scoreboard.

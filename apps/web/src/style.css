@@ -17,3 +17,50 @@ button:enabled {
     transition: background-color 0.15s;
   }
 }
+
+.panel,
+.score-panel {
+  @apply min-w-0 rounded-2xl border border-white/10 bg-slate-900 p-4 sm:p-6;
+  font-variant-numeric: tabular-nums;
+}
+.score-panel {
+  background: linear-gradient(115deg, #102748, #101d32 48%, #27251d);
+  margin-bottom: 1rem;
+}
+.panel h2 {
+  @apply mb-3 font-bold;
+}
+.panel table {
+  width: 100%;
+  font-size: clamp(0.73rem, 2vw, 0.9rem);
+  text-align: right;
+}
+.panel th,
+.panel td {
+  padding: 0.55rem 0.15rem;
+  border-bottom: 1px solid #ffffff12;
+  text-align: right;
+}
+.panel thead {
+  color: #94a3b8;
+}
+.panel th:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.panel button {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .highlight:first-child {
+    animation: glow 0.7s ease-out;
+  }
+}
+@keyframes glow {
+  from {
+    background: #6ee7b724;
+  }
+  to {
+    background: transparent;
+  }
+}

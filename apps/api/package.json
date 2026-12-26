@@ -16,7 +16,8 @@
     "db:studio": "tsx prisma/commands.ts studio",
     "db:check": "npm run db:generate && tsx prisma/commands.ts check",
     "test:db": "npm run db:generate && tsx prisma/commands.ts test",
-    "admin:create": "npm run db:generate && tsx src/modules/auth/admin.ts"
+    "admin:create": "npm run db:generate && tsx src/modules/auth/admin.ts",
+    "test:load": "npm run db:generate && tsx test/load.ts"
   },
   "dependencies": {
     "@krikbuzz/shared": "1.0.0",

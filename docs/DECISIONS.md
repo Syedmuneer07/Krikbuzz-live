@@ -22,3 +22,10 @@
 - Sign short-lived identity claims and reload the user for every protected request. This costs one read but makes role changes effective immediately.
 - A single database insert settles signup races. An insert-only operator command separates admin creation from public registration.
 - In-memory tokens trade persistence across refresh for less durable exposure. Browser route guards help navigation while Express enforces access.
+
+## Live match centre
+
+- The scoring engine is pure so the same delivery is reproducible without network or database fixtures.
+- A row deadline works across pooled connections and survives restart. Both automatic and manual writes use one serialized path.
+- A per-peer target sequence bounds memory during replay. Immutable rows let us fetch the missing payloads on demand.
+- A shared snapshot refresh avoids one scorecard read per fan. Reconciliation recovers missed notifications. Redis can later reduce discovery latency between processes.
