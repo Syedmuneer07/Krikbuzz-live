@@ -1,4 +1,5 @@
 import type { MatchSnapshot } from "@krikbuzz/shared";
+import { Activity } from "lucide-react";
 import { format } from "./delivery";
 
 type Card = MatchSnapshot["cards"][number];
@@ -7,18 +8,23 @@ export function Scoreboard({ match }: { match: MatchSnapshot }) {
   const result = match.result;
   return (
     <>
-      <section className="score-panel">
+      <section className="score-panel score-hero">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold tracking-widest uppercase text-slate-300">
           <span>
             {match.oversLimit === 20 ? "T20" : match.oversLimit + " overs"} ·
             Cycle {match.cycleNumber || "—"}
           </span>
-          <span>
-            {active ? "Innings " + active.inningsNumber : "Scheduled"}
+          <span className="score-state">
+            <Activity size={14} aria-hidden />
+            {match.status === "LIVE"
+              ? "Live"
+              : " " +
+                (match.status === "COMPLETED" ? "Complete" : "Scheduled")}{" "}
+            | {active ? "Innings " + active.inningsNumber : "Awaiting play"}
           </span>
         </div>
-        <h1 className="sr-only">{match.title}</h1>
-        <div className="my-6 grid grid-cols-2 divide-x divide-slate-700">
+        <h1 className="score-title">{match.title}</h1>
+        <div className="score-teams">
           {match.teams.map((team, index) => {
             const card = match.cards.find((c) => c.teamId === team.id);
             return (
@@ -35,7 +41,7 @@ export function Scoreboard({ match }: { match: MatchSnapshot }) {
                     <span className="text-xs text-emerald-300">BAT</span>
                   )}
                 </h2>
-                <div className="my-2 text-3xl font-black tracking-tight sm:text-5xl lg:text-6xl">
+                <div className="team-score">
                   {card ? card.runs + "/" + card.wickets : "—"}
                 </div>
                 <p className="text-sm text-slate-300">
@@ -47,7 +53,7 @@ export function Scoreboard({ match }: { match: MatchSnapshot }) {
         </div>
         {active && (
           <>
-            <div className="flex flex-wrap gap-x-7 gap-y-3 border-t border-white/10 pt-4">
+            <div className="score-metrics">
               {[
                 ["Run rate", active.currentRate.toFixed(2)],
                 ["Extras", active.extras],
@@ -96,11 +102,14 @@ export function CurrentOver({ over }: { over: MatchSnapshot["currentOver"] }) {
   if (!over) return null;
   return (
     <section className="panel">
-      <h2>Over {over.number}</h2>
+      <h2>
+        Current over <span className="text-emerald-300">{over.number}</span>
+      </h2>
       <div className="flex flex-wrap gap-2">
         {over.balls.map((b) => (
           <span
             key={b.seq}
+            aria-label={`Delivery ${b.deliveryIndex}, ${b.isWicket ? "wicket" : b.totalRuns + " runs"}`}
             className={
               "grid min-h-9 min-w-9 place-items-center rounded-full px-1 font-bold " +
               (b.isWicket
@@ -125,15 +134,15 @@ export function Players({ card, all = false }: { card: Card; all?: boolean }) {
     <section className="panel grid gap-6">
       <div>
         <h2>{all ? "Batting" : "At the crease"}</h2>
-        <table>
+        <table aria-label="Batting figures">
           <thead>
             <tr>
-              <th>Batter</th>
-              <th>R</th>
-              <th>B</th>
-              <th>4s</th>
-              <th>6s</th>
-              <th>SR</th>
+              <th scope="col">Batter</th>
+              <th scope="col">R</th>
+              <th scope="col">B</th>
+              <th scope="col">4s</th>
+              <th scope="col">6s</th>
+              <th scope="col">SR</th>
             </tr>
           </thead>
           <tbody>
@@ -141,7 +150,7 @@ export function Players({ card, all = false }: { card: Card; all?: boolean }) {
               .filter((p) => all || p.striker || p.nonStriker)
               .map((p) => (
                 <tr key={p.id}>
-                  <th>
+                  <th scope="row">
                     {p.name}
                     {p.striker && (
                       <span aria-label="striker" className="text-emerald-300">
@@ -168,11 +177,11 @@ export function Players({ card, all = false }: { card: Card; all?: boolean }) {
         <table>
           <thead>
             <tr>
-              <th>Bowler</th>
-              <th>O</th>
-              <th>R</th>
-              <th>W</th>
-              <th>Econ</th>
+              <th scope="col">Bowler</th>
+              <th scope="col">O</th>
+              <th scope="col">R</th>
+              <th scope="col">W</th>
+              <th scope="col">Econ</th>
             </tr>
           </thead>
           <tbody>

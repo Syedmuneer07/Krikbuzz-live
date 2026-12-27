@@ -1,3 +1,4 @@
+import { groq } from "./ai/provider.js";
 import { matchRoutes, type Feed } from "./matches/routes.js";
 import express, { type ErrorRequestHandler } from "express";
 import { randomUUID } from "node:crypto";
@@ -74,6 +75,7 @@ export function createApp(
   check = probe,
   users = repository(() => database(config)),
   feed: Feed = { db: () => database(config), publish: () => {} },
+  provider = groq(config),
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -123,10 +125,16 @@ export function createApp(
     }
   });
   const auth = authService(config, users);
-  app.use("/api/auth", authRoutes(config, auth));
+  app.use("/api/auth", authRoutes(config, auth, feed.db));
   app.use(
     "/api/matches",
-    matchRoutes(feed, auth, config.SIMULATOR_INTERVAL_MS),
+    matchRoutes(
+      feed,
+      auth,
+      config.SIMULATOR_INTERVAL_MS,
+      config.ASK_LIMIT,
+      provider,
+    ),
   );
   app.use(["/api", "/ws"], (_req, res) =>
     res.status(404).json(failure("NOT_FOUND", "Route not found")),

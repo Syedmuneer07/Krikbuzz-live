@@ -53,3 +53,8 @@ export type AuthenticatedUser = PublicUser;
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 
 export * from "./match.js";
+
+export * from "./ai.js";
+
+export * from "./chat.js";
+export * from "./archive.js";

@@ -1,3 +1,9 @@
+import { completedCycles } from "./archive.js";
+import { chatRoutes } from "./chat.js";
+import type { ChatEvent } from "@krikbuzz/shared";
+import { ask } from "../ai/ask.js";
+import { AskSchema } from "@krikbuzz/shared";
+import { interactive, type Provider } from "../ai/provider.js";
 import {
   PredictionRequestSchema,
   type PredictionSettlement,
@@ -24,10 +30,48 @@ const query = z.strictObject({ since: cursor });
 const manual = z.strictObject({ action: z.literal("step").optional() });
 export type Feed = {
   db: () => PrismaClient;
+  publishChat?: (event: ChatEvent) => void;
   publish: (event: BallEvent, settlement?: PredictionSettlement) => void;
 };
-export function matchRoutes(feed: Feed, auth: AuthService, interval: number) {
+export function matchRoutes(
+  feed: Feed,
+  auth: AuthService,
+  interval: number,
+  limit = 15,
+  provider?: Provider,
+) {
   const router = Router();
+  const questions = interactive(provider);
+  chatRoutes(router, feed, auth, provider);
+  router.post(
+    "/:id/ask",
+    rateLimit({
+      limit,
+      windowMs: 60000,
+      keyGenerator: (req) => ipKeyGenerator(req.ip ?? "unknown"),
+      message: {
+        error: { code: "RATE_LIMIT_EXCEEDED", message: "Try again shortly." },
+      },
+    }),
+    async (req, res) => {
+      const input = AskSchema.safeParse(req.body);
+      if (!input.success || Object.keys(req.query).length)
+        throw { status: 400 };
+      const controller = new AbortController();
+      res.once("close", () => controller.abort());
+      const { answer, seq } = await ask(
+        feed.db(),
+        String(req.params.id),
+        input.data.question,
+        questions,
+        controller.signal,
+      );
+      res
+        .set("Cache-Control", "no-store")
+        .set("X-Match-Sequence", String(seq))
+        .json({ answer });
+    },
+  );
   router.get("/:id/leaderboard", async (req, res) => {
     if (Object.keys(req.query).length) throw { status: 400 };
     res
@@ -67,6 +111,23 @@ export function matchRoutes(feed: Feed, auth: AuthService, interval: number) {
   router.get("/", async (req, res) => {
     if (Object.keys(req.query).length) throw { status: 400 };
     res.json({ matches: await summaries(feed.db()) });
+  });
+  router.get("/:id/archive", async (req, res) => {
+    const input = z
+      .strictObject({
+        before: z
+          .string()
+          .regex(/^\d+$/)
+          .transform(Number)
+          .pipe(z.int().positive())
+          .optional(),
+      })
+      .safeParse(req.query);
+    if (!input.success) throw { status: 400 };
+    const db = feed.db();
+    if ((await watermark(db, req.params.id)) === undefined)
+      throw { status: 404 };
+    res.json(await completedCycles(db, req.params.id, input.data.before));
   });
   router.get("/:id/balls", async (req, res) => {
     const input = query.safeParse(req.query);

@@ -19,7 +19,7 @@ The match row carries a nullable nextDeliveryAt. After FOR UPDATE, read clock_ti
 7. Persist winner and end time. A completed tied cycle has no winner. The completed scores preserve the margin. Create the next cycle in the same transaction. Keep the match ID, sequence, old balls, predictions and messages.
 8. Commit before publishing. Failure rolls back sequence allocation, jobs, scores and transitions together. The next attempt resumes from persisted rows.
 
-No external calls occur in this transaction. Pending jobs are durable integration points. There is no worker, retry loop or AI generation. A future worker should claim jobs in a separate short transaction before invoking providers.
+No external calls occur in this transaction. Pending jobs are durable integration points. The optional AI worker claims jobs separately before invoking the provider. See [AI operations](AI.md).
 
 ## Operations
 

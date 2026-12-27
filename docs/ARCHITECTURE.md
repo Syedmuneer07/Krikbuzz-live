@@ -20,3 +20,23 @@ The [auth module](AUTHENTICATION.md) separates HTTP routes, service logic, passw
 6. Start with in-process notifications. When multiple instances need fan-out, put Redis behind a replaceable event bus. PostgreSQL remains the durable replay source even if a subscriber disconnects.
 
 Prediction submission and the simulator share match-first lock ordering. Settlement updates pending picks before commit. The event hub signals public ranking changes, while private history uses authenticated REST.
+
+## Grounded AI
+
+The worker claims persisted jobs independently of delivery scheduling. Each provider request runs outside database transactions. The worker commits validated text before notifying the match room. Public questions use a bounded snapshot and deterministic calculations. See [AI configuration and recovery](AI.md).
+
+## Fan chat
+
+The authenticated chat handler reserves a rolling attempt slot before validation and calls the Groq adapter with a separate concurrency budget. Only approved text reaches ChatMessage. The committed row becomes the public chat event. The browser refreshes paginated history after a reconnect. The production runbook specifies a single instance for the in-memory limiter.
+
+## Completed demo matches
+
+The Past matches panel shows each completed simulation cycle as a separate result. It reads the existing cycle and innings records and uses the match and cycle-number index with an exclusive cursor. Responses contain up to ten results. The live match keeps the permanent demo ID and its continuous delivery sequence. The archive does not require a migration.
+
+## Single-instance operation
+
+The API owns the connected WebSockets, broadcast fan-out and in-memory per-user chat limiter. Chat counters reset on restart and neither counters nor instant fan-out span processes. Deploy one API instance as the simulator owner. A database row lock and persisted delivery deadline serialize competing ticks, but cross-process fan-out and simulator failover have not been qualified.
+
+The AI worker claims available jobs through PostgreSQL row locks with SKIP LOCKED. Keep a small runtime connection pool per process and size the total across runtime and operational tools. Multi-instance qualification would require an event bus for ball, chat and commentary fan-out, distributed rate limits and explicit simulator ownership. Redis is a possible implementation for shared event delivery and limits.
+
+Ball replay uses ordered indexed reads in batches of 128. The public catch-up stream can still transfer the entire retained ball history. Snapshot transactions load the current cycle and its bounded innings data. The archive uses stored innings totals directly. The match catalog currently assumes a small set of fixtures and leaderboard aggregation cost grows with predictions.

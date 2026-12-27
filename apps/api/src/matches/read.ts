@@ -230,7 +230,38 @@ export function snapshot(db: PrismaClient, id: string) {
         include: { innings: { where: { inningsNumber: 2 } } },
       });
       const chase = last?.innings[0];
+      const completed = cycle?.innings
+        .flatMap((i) =>
+          i.overs
+            .filter((o) => o.status === "COMPLETED")
+            .map((o) => ({
+              inningsNumber: i.inningsNumber,
+              over: o.overNumber,
+              runs: o.totalRuns,
+            })),
+        )
+        .at(-1);
+      const summaries = await tx.innings.findMany({
+        where: { matchCycle: { matchId: id }, summary: { not: null } },
+        orderBy: { id: "desc" },
+        take: 2,
+        select: {
+          id: true,
+          summary: true,
+          highlights: true,
+          inningsNumber: true,
+          matchCycle: { select: { cycleNumber: true } },
+        },
+      });
       return MatchSnapshotSchema.parse({
+        lastOver: completed,
+        summaries: summaries.map((i) => ({
+          innings: i.id,
+          inningsNumber: i.inningsNumber,
+          cycleNumber: i.matchCycle.cycleNumber,
+          summary: i.summary,
+          highlights: i.highlights,
+        })),
         id,
         title: m.title,
         status: m.status,

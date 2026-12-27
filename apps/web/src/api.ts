@@ -1,3 +1,6 @@
+import { ChatMessageSchema } from "@krikbuzz/shared";
+import { z } from "zod";
+import { AnswerSchema } from "@krikbuzz/shared";
 import {
   PredictionResponseSchema,
   type PredictionRequest,
@@ -19,7 +22,8 @@ async function request<T>(
   path: `/api/${string}`,
   schema: { parse: (data: unknown) => T },
   signal?: AbortSignal,
-  body?: LoginRequest | PredictionRequest,
+  body?:
+    LoginRequest | PredictionRequest | { question: string } | { text: string },
 ) {
   if (!path.startsWith("/api/")) throw Error("Expected a local API path");
   const { token } = useSession.getState();
@@ -66,5 +70,23 @@ export function predict(
     PredictionResponseSchema,
     signal,
     body,
+  );
+}
+
+export function ask(matchId: string, question: string, signal: AbortSignal) {
+  return request(
+    `/api/matches/${encodeURIComponent(matchId)}/ask`,
+    AnswerSchema,
+    signal,
+    { question },
+  );
+}
+
+export function sendChat(matchId: string, text: string, signal: AbortSignal) {
+  return request(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    z.object({ message: ChatMessageSchema }),
+    signal,
+    { text },
   );
 }

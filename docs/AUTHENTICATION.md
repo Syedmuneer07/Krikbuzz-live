@@ -83,11 +83,11 @@ GET /api/auth/me requires `Authorization: Bearer <access token>` and returns 200
 
 The homepage remains public. /register and /login validate inline and submit directly with cancellation so passwords stay out of the query cache. Zustand keeps the user and token in memory. The API client accepts relative API paths, restricts fetch to the same origin and rejects redirects. Protected /profile loads /me using TanStack Query. Login can redirect only to /profile or the homepage.
 
-Refresh discards credentials. A 401 for the current session clears it. A 403 leaves the session intact. Logout clears the query cache and session. A previously copied JWT remains valid until expiry unless the account disappears or the key changes. Memory-only storage still requires strong XSS controls. Future persistent sessions could use short-lived access tokens with rotating, revocable refresh credentials in Secure HttpOnly cookies and CSRF defenses.
+The browser restores sign-in from an HttpOnly cookie until the existing JWT expires. Logout clears the cookie and browser cache. A copied Bearer token remains valid until expiry or key rotation. Secure cookies require HTTPS in production.
 
 ## Rate limits and deployment
 
-Each limiter uses an independent in-process IP counter. IPv6 addresses use the library's subnet grouping. Successful login requests are refunded after completion. A 429 includes Retry-After. Shared networks can share limits. These counters reset on restart and do not coordinate across replicas. Move to a distributed store before scaling. Future chat must have a separate 5 messages per 10 seconds policy.
+Each limiter uses an independent in-process IP counter. IPv6 addresses use the library's subnet grouping. Successful login requests are refunded after completion. A 429 includes Retry-After. Shared networks can share limits. These counters reset on restart and do not coordinate across replicas. Move to a distributed store before scaling. Chat uses a separate rolling limit of five attempts per authenticated user in ten seconds.
 
 Express trusts no forwarding headers by default. Before Render deployment verify the actual proxy chain and whether the ingress overwrites forwarded headers. Restrict trust to verified proxies and prevent direct bypass, then test distinct client IPs and forged headers. Never set unrestricted trust proxy. Use HTTPS and keep credentials out of logs.
 
@@ -100,3 +100,7 @@ Express trusts no forwarding headers by default. Before Render deployment verify
 ## Verification
 
 Run npm run test for the offline suites and npm run test:db against the dedicated isolated database for concurrency and real PostgreSQL verification. Browser checks should use isolated fixtures. Verify guest access, registration, profile, logout, login and refresh without logging response bodies or tokens.
+
+## Google sign-in
+
+Create a Google OAuth web application client. Register the exact redirect URI formed by CLIENT_ORIGIN plus /api/auth/google/callback. For Vite the default is http://localhost:5173/api/auth/google/callback. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET privately on the server and apply the Google identity migration to the target database before enabling Google sign-in. Google accounts use their stable subject ID. If an email is already registered, use the original sign-in method. Leave both Google values empty to hide the button.

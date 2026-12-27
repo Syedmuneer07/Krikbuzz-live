@@ -1,3 +1,6 @@
+import { completedCycles } from "../src/matches/archive.js";
+import { chatIntegration } from "./chat.integration.js";
+import { aiIntegration } from "./ai.integration.js";
 import { predictionIntegration } from "./prediction.integration.js";
 import { liveIntegration } from "./live.integration.js";
 import request from "supertest";
@@ -248,8 +251,32 @@ SELECT gen_random_uuid(),$1,"cricketOverId",seq,2,"strikerId","nonStrikerId","bo
     await test("duplicate prediction", async () => {
       await assert.rejects(predict(), { code: "P2002" });
     });
+    await test("completed match archive has stable cursor pages and excludes live cycles", async () => {
+      await db.matchCycle.createMany({
+        data: Array.from({ length: 11 }, (_, i) => ({
+          matchId,
+          cycleNumber: i + 2,
+          status: "COMPLETED",
+          endedAt: new Date(),
+        })),
+      });
+      const first = await completedCycles(db, matchId);
+      assert.deepEqual(
+        first.matches.map((row) => row.cycleNumber),
+        [12, 11, 10, 9, 8, 7, 6, 5, 4, 3],
+      );
+      assert.equal(first.nextCursor, 3);
+      const last = await completedCycles(db, matchId, first.nextCursor!);
+      assert.deepEqual(
+        last.matches.map((row) => row.cycleNumber),
+        [2],
+      );
+      assert.equal(last.nextCursor, null);
+    });
     await liveIntegration(db, url, test);
     await predictionIntegration(db, test);
+    await aiIntegration(db, test);
+    await chatIntegration(db, test);
     console.log(passed, "database tests passed");
   } finally {
     await Promise.all([db.$disconnect(), pool.end()]);

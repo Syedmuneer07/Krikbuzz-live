@@ -66,9 +66,11 @@ export function authService(config: Config, users: Users) {
       ]);
       const matches = await verifyPassword(
         password,
-        row?.passwordHash ?? fallback,
+        row?.passwordHash && row.passwordHash !== "google-only"
+          ? row.passwordHash
+          : fallback,
       );
-      if (!row || !matches)
+      if (!row || row.passwordHash === "google-only" || !matches)
         throw new AuthError(
           401,
           "INVALID_CREDENTIALS",

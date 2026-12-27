@@ -42,6 +42,8 @@ export const envSchema = z
 
     AUTH_ENABLED: flag,
     JWT_SECRET: optional,
+    GOOGLE_CLIENT_ID: optional,
+    GOOGLE_CLIENT_SECRET: optional,
     JWT_EXPIRES_IN: z
       .string()
       .regex(/^[1-9]\d{0,5}[smhd]$/)
@@ -67,10 +69,21 @@ export const envSchema = z
     REDIS_ENABLED: flag,
     REDIS_URL: optional,
     AI_ENABLED: flag,
+    AI_TIMEOUT_MS: positive.pipe(z.number().min(100).max(20000)).default(4500),
+    AI_CONCURRENCY: positive.pipe(z.number().max(4)).default(1),
+    ASK_LIMIT: positive.pipe(z.number().max(100)).default(15),
     AI_PROVIDER: optional,
     AI_API_KEY: optional,
     AI_MODEL: optional,
   })
+  .refine(
+    (c) =>
+      !c.AI_ENABLED ||
+      (c.AI_PROVIDER === "groq" &&
+        !!c.AI_API_KEY?.trim() &&
+        !!c.AI_MODEL?.trim()),
+    { path: ["AI_PROVIDER"] },
+  )
   .refine(
     (c) =>
       c.NODE_ENV !== "production" || (c.AUTH_ENABLED && c.DATABASE_ENABLED),
@@ -91,6 +104,10 @@ export const envSchema = z
       );
     },
     { path: ["JWT_SECRET"] },
+  )
+  .refine(
+    (c) => !!c.GOOGLE_CLIENT_ID?.trim() === !!c.GOOGLE_CLIENT_SECRET?.trim(),
+    { path: ["GOOGLE_CLIENT_ID"] },
   )
   .refine((c) => !c.DATABASE_ENABLED || !!c.DATABASE_URL, {
     path: ["DATABASE_URL"],

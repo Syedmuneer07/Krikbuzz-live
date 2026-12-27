@@ -165,7 +165,10 @@ export async function predictions(
     nextCursor: rows.length > 20 ? rows[19]!.id : null,
   };
 }
-export async function leaderboard(db: PrismaClient, matchId: string) {
+export async function leaderboard(
+  db: Prisma.TransactionClient,
+  matchId: string,
+) {
   if (
     !(await db.match.findUnique({
       where: { id: matchId },

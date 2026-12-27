@@ -225,6 +225,15 @@ export function RegisterForm() {
 function Page({ register }: { register: boolean }) {
   const session = useSession((s) => s.user);
   const location = useLocation();
+  const methods = useQuery({
+    queryKey: ["authMethods"],
+    queryFn: async ({ signal }) => {
+      const res = await fetch("/api/auth/methods", { signal });
+      return res.ok && (await res.json()).google === true;
+    },
+    retry: false,
+  });
+  const googleError = new URLSearchParams(location.search).get("google");
   if (session)
     return (
       <Navigate
@@ -253,6 +262,21 @@ function Page({ register }: { register: boolean }) {
           </div>
           <div className="p-5 sm:p-8">
             {register ? <RegisterForm /> : <LoginForm />}
+            {methods.data && (
+              <a
+                className="mt-4 block rounded-xl border border-slate-500 p-3 text-center"
+                href="/api/auth/google"
+              >
+                Continue with Google
+              </a>
+            )}
+            {googleError && (
+              <p role="alert" className="mt-3 text-amber-200">
+                {googleError === "conflict"
+                  ? "This email already has a password account. Sign in with your password."
+                  : "Google sign-in could not be completed. Try again."}
+              </p>
+            )}
             <p className="mt-6 text-center text-sm text-slate-300">
               {register ? "Already a member? " : "New to Krikbuzz? "}
               <Link

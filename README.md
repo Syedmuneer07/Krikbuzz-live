@@ -4,9 +4,9 @@ India AI Open, Round 2 · Full Stack Developer · Build. Deadline 27 December 20
 
 The competition calls for an always-running cricket demo, real-time scores and commentary, reliable replay, predictions, rankings, moderated chat and grounded AI answers. [Competition contract](docs/API_CONTRACT.md) · [Roadmap](docs/IMPLEMENTATION_PLAN.md)
 
-## Step 7 status
+## Implemented features
 
-The public match centre renders the demo scoreboard, scorecard and delivery feed from a PostgreSQL snapshot and native WebSocket replay. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Server-authoritative scoring, looping simulation and public replay are implemented. Fans can predict the next open over and review private history. The public leaderboard updates after settlement. Chat and AI generation are planned.
+The public match centre renders the demo scoreboard, scorecard and delivery feed from a PostgreSQL snapshot and native WebSocket replay. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Server-authoritative scoring, looping simulation and public replay are implemented. Fans can predict the next open over and review private history. The public leaderboard updates after settlement. Ask the match answers from stored facts. Enable Groq for commentary and innings summaries. Fan Chat supports public history and authenticated submissions with Groq moderation. See the [production runbook](docs/DEPLOYMENT.md).
 
 The npm workspaces form a modular monolith. React, Vite, Tailwind v4, React Router, TanStack Query, Zustand and Lucide power the browser. Express 5 uses Helmet, CORS and Pino. Both consume strict TypeScript and Zod contracts. The ws library is installed for later. Prisma 7 connects to Neon PostgreSQL through the pg adapter.
 
@@ -22,7 +22,7 @@ npm run dev
 
 Open http://localhost:5173 and inspect http://localhost:5000/api/health. Stop with Ctrl+C. The copy is optional. Skip it if the file exists. The API loads apps/api/.env relative to its module from source or dist. Process variables win. Startup rejects invalid ports, non-origin URLs, invalid log levels and flags other than true or false.
 
-Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Redis and AI processing remain unimplemented. Leave secrets blank. Never publish .env or use the Compose password outside local development.
+Defaults are development, port 5000, origin http://localhost:5173 and info logging. Keep the default ports for Vite's /api and /ws proxies. Update vite.config.ts if changing the API port. Demo ID is fixed to demo. Simulator interval accepts 1–3000 ms and defaults to 2000. Simulator, Redis and AI default off. Redis remains optional. For AI setup and quota guidance see [AI configuration](docs/AI.md). Never publish .env or use the Compose password outside local development.
 
 ## Run the live demo
 
@@ -38,7 +38,7 @@ Sign in as a fan and select a runs bucket for the open over. The first delivery 
 
 ## Fan accounts
 
-The public dashboard works without an account. For /register, /login and /profile, follow [authentication setup](docs/AUTHENTICATION.md) to configure a stable random JWT_SECRET and enable AUTH_ENABLED and DATABASE_ENABLED in apps/api/.env. Production requires these settings. Signing in lasts until logout, refresh or token expiry. Use npm run admin:create only for intentional development provisioning on a verified target.
+The public dashboard works without an account. For /register, /login and /profile, follow [authentication setup](docs/AUTHENTICATION.md) to configure a stable random JWT_SECRET and enable AUTH_ENABLED and DATABASE_ENABLED in apps/api/.env. Production requires these settings. Signing in survives refresh until logout or token expiry. Google sign-in is available after configuring a Google OAuth web client. Use npm run admin:create only for intentional development provisioning on a verified target.
 
 ## Commands
 
@@ -66,3 +66,26 @@ docker compose down
 PostgreSQL 17 listens on localhost port 5433. The named volume survives normal shutdown. Apply migrations explicitly to a verified local development target.
 
 See the [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [walkthrough](docs/WALKTHROUGH.md).
+
+The live demo keeps a [completed match archive](docs/FRONTEND.md). Open Past matches on the Live tab to see previous innings scores and results.
+
+## Release candidate
+
+Live application URL is pending deployment.
+
+The competition build includes server-authoritative T20 simulation, scorecard, live and replayed ball events, fan predictions and rankings, moderated chat, AI commentary and innings summaries, grounded questions, session restoration and completed-match history. React, Vite and TypeScript serve the client. Express, native WebSocket, Prisma and PostgreSQL serve the API and live feed. Groq is the configured AI provider.
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS and WSS| API[Express and WebSocket hub]
+  API --> DB[(Neon PostgreSQL)]
+  Simulator -->|Commit delivery and job| DB
+  Simulator -->|Publish committed delivery| API
+  Worker -->|Claim jobs and persist output| DB
+  Worker --> Groq
+  Worker -->|Broadcast commentary updates| API
+```
+
+Use the [deployment runbook](docs/DEPLOYMENT.md), [wire contracts](docs/API_CONTRACT.md), [AI operations](docs/AI.md) and [demonstration script](docs/WALKTHROUGH.md) for release and submission. Run the build from the repository root with Node 24 using npm ci then npm run build. Start with npm run start. Run npm run lint, npm run typecheck and npm run test for local checks. The documented isolated PostgreSQL target is required for npm run test:db and npm run test:load.
+
+The final 50-client local benchmark delivered all 1,000 live ball events and recovered all 25 missed events after reconnect. Ball delivery p95 was 9.07 ms with no duplicate or out-of-order deliveries. The worker used a mock provider in this benchmark. The submission targets one Render service. Live Groq verification is quota-blocked, Google sign-in still requires OAuth setup, and production proxy behavior and migrations remain release gates.

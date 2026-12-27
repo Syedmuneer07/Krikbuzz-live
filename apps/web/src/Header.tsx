@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Activity, ChevronDown, LogOut } from "lucide-react";
 import { Link } from "react-router";
-import { logout, useSession } from "./session";
+import { signOut, useSession } from "./session";
 export function Header({ minimal = false }: { minimal?: boolean }) {
+  const [error, setError] = useState(false);
   const user = useSession((s) => s.user);
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 py-5">
@@ -44,12 +46,16 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
               <div className="absolute right-0 z-10 mt-3 grid w-48 gap-3 rounded-xl border border-white/15 bg-slate-900 p-4 shadow-xl">
                 <Link to="/profile">Profile · {user.role}</Link>
                 <button
-                  onClick={logout}
+                  onClick={() => {
+                    setError(false);
+                    void signOut().catch(() => setError(true));
+                  }}
                   className="flex items-center gap-2 text-emerald-300"
                 >
                   <LogOut size={16} /> Log out
                 </button>
               </div>
+              {error && <p role="alert">Could not sign out. Retry.</p>}
             </details>
           ) : (
             <div className="flex items-center gap-4">

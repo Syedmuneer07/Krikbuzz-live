@@ -1,3 +1,4 @@
+import type { AiEvent, ChatEvent } from "@krikbuzz/shared";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
 import type { Duplex } from "node:stream";
@@ -262,5 +263,26 @@ export function attachHub(
     }
     wss.close();
   }
-  return { publish, update, metrics, reconcile, close };
+  function publishAi(event: AiEvent | ChatEvent) {
+    const room = rooms.get(event.matchId);
+    if (!room) return;
+    const text = JSON.stringify(event);
+    for (const peer of room.peers) {
+      if (
+        !peer.busy &&
+        (event.type !== "commentary" || peer.last >= event.ballSeq)
+      )
+        send(peer, text);
+    }
+    if ([...room.peers].some((p) => p.busy)) room.dirty = true;
+  }
+  return {
+    publish,
+    publishAi,
+    publishChat: publishAi,
+    update,
+    metrics,
+    reconcile,
+    close,
+  };
 }

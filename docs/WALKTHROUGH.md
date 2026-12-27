@@ -1,4 +1,31 @@
-# Step 1 walkthrough
+# Krikbuzz Live technical walkthrough
+
+## Five-minute demonstration
+
+| Time | Demonstration |
+| --- | --- |
+| 0:00 | Open the match centre as a guest. Identify the simulated fixture, score, current over and connection status. |
+| 0:45 | Switch to Scorecard and Ball-by-ball. Open Past matches and page through completed cycles. |
+| 1:30 | Go offline in a second browser. Restore connectivity and inspect the recovered delivery sequence. |
+| 2:15 | Register a fan on an isolated database, refresh to show session restoration, then submit a prediction before the next over opens. Show the leaderboard after settlement. |
+| 3:15 | Show public chat history and send as the fan when genuine moderation is available. During a provider outage, show the visible failure and retained draft. |
+| 4:00 | Ask the current score and an unsupported question. Show a persisted innings summary. Explain the difference between verified AI commentary and the factual fallback. |
+
+## Ten-minute technical walkthrough
+
+| Time | Trace |
+| --- | --- |
+| 0–1 | Open apps/web for React and Vite, apps/api for Express and PostgreSQL access, and packages/shared for Zod wire contracts. |
+| 1–3 | Trace Match → MatchCycle → Innings → CricketOver → Ball in the Prisma schema. Explain legal balls, extras, strikes, dismissal credit and chase completion using the pure engine. |
+| 3–5 | Follow the persisted delivery deadline into the simulator transaction. Explain row locking, the match sequence and publication after commit. Follow an ordered replay from the browser's last sequence. |
+| 5–6 | Show prediction uniqueness and the lock shared by submission and over settlement. Explain how committed results refresh rankings. |
+| 6–7 | Trace Bearer authentication, the rolling five-attempt chat limiter and moderated persistence. Show guest history and fail-closed handling. |
+| 7–9 | Trace the PostgreSQL AI job lease, fenced write, commentary patch and three-highlight summary. Show grounded facts, validated model selections and unsupported-question refusal. |
+| 9–10 | Show the release checklist, actual local load results and single-instance limits. Explain why hosted proxy behavior and provider quotas need separate verification. |
+
+Use the [release checklist](DEPLOYMENT.md) for the latest test counts and release status. The questions below track the implementation steps and give more detail for follow-ups.
+
+## Step 1 walkthrough
 
 Run npm run dev, open the dashboard and inspect GET /api/health in the network panel. Trace the request from apps/web/src/main.tsx through api.ts and the Vite proxy to apps/api/src/app.ts. Open packages/shared/src/index.ts to compare the wire response to its runtime schema. Show the tests, then stop development and run npm run build followed by npm run start to demonstrate one production origin.
 
@@ -15,7 +42,7 @@ Run npm run dev, open the dashboard and inspect GET /api/health in the network p
 9. **Why reserve API paths first?** A missing endpoint must return JSON 404 even when a browser requests HTML.
 10. **How does shutdown finish?** SIGINT or SIGTERM stops acceptance and drains connections with a ten-second upper bound.
 11. **What prevents fabricated scores?** The dashboard renders only committed server scores and delivery events.
-12. **What happens if AI is down?** No AI calls exist today. Planned workers consume committed data independently of scoring.
+12. **What happens if AI is down?** The worker consumes committed jobs independently of scoring.
 
 ## Step 2 walkthrough
 
@@ -54,11 +81,11 @@ Start with the public dashboard, then demonstrate registration, profile and logo
 12. **How are admins created?** An operator uses a guarded insert-only development command with a hidden password prompt.
 13. **What prevents token leakage to another origin?** Relative API paths, same-origin fetch mode and blocked redirects.
 14. **What happens on logout?** The browser discards session and cached data. Copies of a JWT can survive until expiry.
-15. **Why does refresh require login?** No JWT is persisted in browser storage.
+15. **How does refresh restore login?** The HttpOnly session cookie supports session restoration. The browser keeps the Bearer token in memory.
 16. **How do limits scale?** In-process counters cover one instance. Multiple instances need a shared store.
 17. **How is the return path secured?** Only the known profile path is accepted. Other values resolve to the homepage.
 
-## Steps 4?6 walkthrough
+## Steps 4–6 walkthrough
 
 Open the dashboard in two browser windows. Watch the same sequence arrive, take one window offline, then restore it. Inspect the ordered frame numbers. Show the pure scoring tests, match row lock, commit boundary, shared replay serializer and local load harness.
 
@@ -103,3 +130,33 @@ Open the dashboard in two browser windows. Watch the same sequence arrive, take 
 14. **How does a reconnect recover rankings?** The client refreshes REST queries when the socket opens.
 15. **Why are individual picks private?** The public socket reports only the winning bucket and a ranking refresh signal.
 16. **How do cycles affect points?** Rankings span the permanent match while each cycle receives new innings IDs.
+
+## Step 9 walkthrough
+
+1. **Why does a slow provider leave the live feed responsive?** Ball publication follows its own database commit. A separate worker handles AI requests.
+2. **How does a restart recover jobs?** Pending jobs remain durable and a worker can reclaim expired processing leases.
+3. **What stops stale writes?** Completing a job requires the current attempt number and PROCESSING status.
+4. **How are hallucinations prevented?** The server calculates the values and checks every selected sentence against verified choices.
+5. **What happens on an unsupported question?** The classifier returns a refusal before any provider request.
+6. **What happens on quota exhaustion?** The worker backs off. The feed retains factual descriptions and questions use deterministic answers.
+7. **How are summaries verified?** The model must return the approved score line and each of the three distinct highlights exactly once.
+8. **How does the browser recover a missed update?** It reads persisted commentary through history and the latest summaries through the snapshot.
+
+## Past matches
+
+Open the Past matches panel on the Live tab to browse completed demo games. Each entry shows both innings scores and the winner. Use Older results and Newer results to page through the archive.
+
+## Competition feature matrix
+
+| Feature | Release candidate evidence |
+| --- | --- |
+| Authoritative scoreboard and simulator | Local scoring, restart and committed-delivery regressions |
+| Ordered WebSocket replay | Multi-batch REST/socket comparison, reconnect and the 50-client load regression |
+| Fan sign-in and persistent sessions | Auth tests and isolated database session integration |
+| Predictions and leaderboard | Transaction, race, settlement and ranking integration tests |
+| Fan chat and moderation | Persistence, broadcast, rejection, outage and rate-limit tests with a controlled provider |
+| AI commentary and innings summaries | Worker fencing, persistence, validation and failure isolation tests with a controlled provider |
+| Ask the Match | Grounded score, last-ball and refusal verification |
+| Mobile match centre and completed results | Production-browser viewport and archive verification |
+| Google sign-in | Implementation present. Production OAuth credentials and real callback verification pending |
+| Hosted service | Render Blueprint prepared. Production database target, migrations and deployment pending approval |

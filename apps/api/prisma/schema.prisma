@@ -74,6 +74,7 @@ enum AiJobType {
 }
 
 model User {
+  googleSubject String? @unique
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique @db.VarChar(320)
   name         String

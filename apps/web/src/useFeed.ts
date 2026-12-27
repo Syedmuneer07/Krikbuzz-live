@@ -1,3 +1,6 @@
+import { ChatEventSchema, type ChatHistorySchema } from "@krikbuzz/shared";
+import type { z } from "zod";
+import { CommentaryEventSchema, SummaryEventSchema } from "@krikbuzz/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   LeaderboardUpdateEventSchema,
@@ -71,6 +74,7 @@ export function useFeed(initial?: MatchSnapshot) {
         if (socket === ws) {
           setStatus("Catching up");
           refresh();
+          void client.invalidateQueries({ queryKey: ["chat", initial!.id] });
         }
       };
       ws.onerror = () => {
@@ -83,6 +87,67 @@ export function useFeed(initial?: MatchSnapshot) {
         if (socket !== ws || disposed) return;
         try {
           const raw = JSON.parse(message.data);
+          if (raw.type === "chat") {
+            const event = ChatEventSchema.parse(raw);
+            if (event.matchId !== initial!.id) throw Error();
+            client.setQueryData<z.infer<typeof ChatHistorySchema>>(
+              ["chat", event.matchId],
+              (current) => {
+                if (
+                  !current ||
+                  current.messages.some((item) => item.id === event.id)
+                )
+                  return current;
+                const messages = [...current.messages, event].sort(
+                  (a, b) =>
+                    a.createdAt.localeCompare(b.createdAt) ||
+                    a.id.localeCompare(b.id),
+                );
+                return {
+                  messages: messages.slice(-30),
+                  nextCursor:
+                    messages.length > 30
+                      ? messages.at(-30)!.id
+                      : current.nextCursor,
+                };
+              },
+            );
+            return;
+          }
+          if (raw.type === "commentary") {
+            const event = CommentaryEventSchema.parse(raw);
+            if (event.matchId !== initial!.id) throw Error();
+            const merge = (balls: BallEvent[]) =>
+              balls.map((ball) =>
+                ball.seq === event.ballSeq
+                  ? { ...ball, commentary: event.commentary }
+                  : ball,
+              );
+            windowBalls = merge(windowBalls);
+            setRecent(windowBalls);
+            client.setQueriesData<{ balls: BallEvent[] }>(
+              { queryKey: ["older"] },
+              (data) => data && { balls: merge(data.balls) },
+            );
+            return;
+          }
+          if (raw.type === "innings_summary") {
+            const event = SummaryEventSchema.parse(raw);
+            if (event.matchId !== initial!.id) throw Error();
+            setCard(
+              (previous) =>
+                previous && {
+                  ...previous,
+                  summaries: [
+                    event,
+                    ...(previous.summaries ?? []).filter(
+                      (item) => item.innings !== event.innings,
+                    ),
+                  ].slice(0, 2),
+                },
+            );
+            return;
+          }
           if (raw.type === "prediction_update" || raw.type === "leaderboard") {
             const event =
               raw.type === "prediction_update"
@@ -109,6 +174,15 @@ export function useFeed(initial?: MatchSnapshot) {
             ) {
               refresh();
             }
+            const persisted = new Map(
+              snapshot.recent.map((b) => [b.seq, b.commentary]),
+            );
+            windowBalls = windowBalls.map((b) =>
+              persisted.get(b.seq)
+                ? { ...b, commentary: persisted.get(b.seq) }
+                : b,
+            );
+            setRecent(windowBalls);
             lastSnapshot = snapshot;
             setCard(snapshot);
             attempt = 0;

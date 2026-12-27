@@ -1,7 +1,18 @@
+import { MatchArchive } from "./MatchArchive";
+import { FanChat } from "./FanChat";
+import { Ask } from "./Ask";
 import { Predictions, Leaderboard } from "./Predictions";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Radio, RefreshCw } from "lucide-react";
+import {
+  Radio,
+  RefreshCw,
+  Activity,
+  List,
+  Table2,
+  MessageCircle,
+  Sparkles,
+} from "lucide-react";
 import {
   BallHistoryResponseSchema,
   HealthResponseSchema,
@@ -34,10 +45,10 @@ function Feed({ balls, full = false }: { balls: BallEvent[]; full?: boolean }) {
     ? (history.data?.balls ?? [])
     : balls.slice(full ? -30 : -6);
   return (
-    <section className="panel">
+    <section className="panel delivery-feed">
       <h2>{full ? "Ball-by-ball" : "Recent deliveries"}</h2>
       {history.isFetching ? (
-        <p>Loading?</p>
+        <p>Loading…</p>
       ) : history.isError ? (
         <button onClick={() => void history.refetch()}>Retry history</button>
       ) : (
@@ -65,12 +76,19 @@ function Feed({ balls, full = false }: { balls: BallEvent[]; full?: boolean }) {
             >
               {format(b)}
             </span>
-            <div className="text-sm">
+            <div className="min-w-0 wrap-anywhere text-sm">
               <p className="mb-1 text-xs text-slate-400">
-                Cycle {b.cycleNumber} ? Inn {b.inningsNumber} ? Over {b.over} ?
-                #{b.seq}
+                Cycle {b.cycleNumber} · Inn {b.inningsNumber} · Over {b.over},
+                delivery {b.deliveryIndex} · #{b.seq}
               </p>
-              {describe(b)}
+              {b.commentary ?? describe(b)}{" "}
+              <span
+                className={
+                  b.commentary ? "delivery-source ai-source" : "delivery-source"
+                }
+              >
+                {b.commentary ? "AI commentary" : "Ball data"}
+              </span>
             </div>
           </li>
         ))}
@@ -91,7 +109,46 @@ function Feed({ balls, full = false }: { balls: BallEvent[]; full?: boolean }) {
     </section>
   );
 }
-const tabs = ["Live", "Scorecard", "Ball-by-ball"];
+function Summaries({
+  card,
+  status,
+}: {
+  card: import("@krikbuzz/shared").MatchSnapshot;
+  status: import("@krikbuzz/shared").ConnectionStatus;
+}) {
+  return (
+    <section className="panel">
+      <h2>Innings summaries</h2>
+      {!card.summaries?.length && (
+        <p className="text-sm text-slate-300">
+          {status === "Offline" || status === "Error"
+            ? "Summary updates are temporarily unavailable."
+            : card.cards.length > 1 || card.result
+              ? "Awaiting a published summary."
+              : "Summaries appear after an innings finishes."}
+        </p>
+      )}
+      {card.summaries?.map((item) => (
+        <details key={item.innings} className="summary-entry" open>
+          <summary>
+            Cycle {item.cycleNumber} | Innings {item.inningsNumber}
+          </summary>
+          <p className="mt-3">{item.summary}</p>
+          <ul className="mt-2 list-disc pl-5 text-sm text-slate-300">
+            {item.highlights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </section>
+  );
+}
+const tabs = [
+  { label: "Live", Icon: Activity },
+  { label: "Scorecard", Icon: Table2 },
+  { label: "Ball-by-ball", Icon: List },
+];
 export function Dashboard() {
   const [tab, setTab] = useState(0);
   const health = useQuery({
@@ -113,28 +170,36 @@ export function Dashboard() {
   const active = card?.cards.at(-1);
   const latest = recent.at(-1);
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-6 sm:px-8">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-8 xl:px-12 pb-6 sm:px-8">
+      <a
+        href="#match"
+        className="sr-only focus:not-sr-only focus:block text-emerald-300"
+      >
+        Skip to match
+      </a>
       <Header />
-      <main>
-        <div className="my-6 flex flex-wrap items-center justify-between gap-3">
+      <main id="match">
+        <div className="match-toolbar">
           <span className="text-xs font-bold uppercase tracking-widest text-slate-300">
-            Match centre ? Demo
+            Match centre · Demo
           </span>
           <span
             role="status"
             className={
-              "flex items-center gap-2 text-sm font-semibold " +
+              "connection-pill " +
               (status === "Live" ? "text-emerald-300" : "text-amber-200")
             }
           >
             <Radio size={16} />
             {initial.isError
-              ? "Error"
+              ? "Match API unavailable"
               : status === "Live"
                 ? card?.status === "LIVE"
                   ? "Live feed"
                   : "Connected"
-                : status}
+                : status === "Error" || status === "Offline"
+                  ? "Disconnected"
+                  : status}
           </span>
         </div>
         {!card ? (
@@ -149,8 +214,8 @@ export function Dashboard() {
               </button>
             </div>
           ) : (
-            <div className="panel h-72 motion-safe:animate-pulse" role="status">
-              Loading match?
+            <div className="panel h-64 motion-safe:animate-pulse" role="status">
+              Loading match…
             </div>
           )
         ) : (
@@ -159,12 +224,8 @@ export function Dashboard() {
             <p className="sr-only" aria-live="polite">
               {latest && describe(latest)}
             </p>
-            <div
-              className="my-5 flex border-b border-white/10"
-              role="tablist"
-              aria-label="Match views"
-            >
-              {tabs.map((label, index) => (
+            <div className="match-tabs" role="tablist" aria-label="Match views">
+              {tabs.map(({ label, Icon }, index) => (
                 <button
                   key={label}
                   id={"tab" + index}
@@ -173,7 +234,7 @@ export function Dashboard() {
                   tabIndex={tab === index ? 0 : -1}
                   aria-selected={tab === index}
                   className={
-                    "min-h-12 flex-1 border-b-2 text-sm font-bold " +
+                    "match-tab " +
                     (tab === index
                       ? "border-emerald-300 text-emerald-300"
                       : "border-transparent text-slate-300")
@@ -195,21 +256,50 @@ export function Dashboard() {
                     }
                   }}
                 >
+                  <Icon size={16} aria-hidden />
                   {label}
                 </button>
               ))}
             </div>
-            <div role="tabpanel" id="view" aria-labelledby={"tab" + tab}>
+            {tab === 0 && (
+              <nav aria-label="Match tools" className="match-tools">
+                <a href="#fan-chat">
+                  <MessageCircle size={15} aria-hidden />
+                  Fan chat
+                </a>
+                <a href="#ask-match">
+                  <Sparkles size={15} aria-hidden />
+                  Ask the match
+                </a>
+              </nav>
+            )}
+            <div
+              role="tabpanel"
+              id="view"
+              tabIndex={0}
+              aria-labelledby={"tab" + tab}
+            >
               {tab === 0 ? (
-                <div className="grid items-start gap-4 md:grid-cols-[1.2fr_1fr]">
+                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
                   <div className="grid min-w-0 gap-4">
                     <CurrentOver over={card.currentOver} />
                     {active && <Players card={active} />}
+                    <Feed balls={recent} />
+                    <Summaries card={card} status={status} />
                   </div>
                   <div className="grid min-w-0 gap-4">
+                    <div id="fan-chat">
+                      <FanChat matchId={card.id} status={status} />
+                    </div>
+                    <div id="ask-match">
+                      <Ask matchId={card.id} />
+                    </div>
                     <Predictions match={card} />
                     <Leaderboard matchId={card.id} />
-                    <Feed balls={recent} />
+                    <MatchArchive
+                      matchId={card.id}
+                      cycleNumber={card.cycleNumber}
+                    />
                   </div>
                 </div>
               ) : tab === 1 ? (
@@ -218,8 +308,9 @@ export function Dashboard() {
                   {card.cards.map((c) => (
                     <section key={c.id}>
                       <h2 className="mb-3 font-bold">
-                        {card.teams.find((t) => t.id === c.teamId)?.name} ?{" "}
-                        {c.runs}/{c.wickets} ({c.overs}) ? {c.extras} extras
+                        {card.teams.find((t) => t.id === c.teamId)?.name} ·{" "}
+                        {c.runs}/{c.wickets} ({c.overs}) · {c.extras}{" "}
+                        {c.extras === 1 ? "extra" : "extras"}
                       </h2>
                       <Players card={c} all />
                     </section>
@@ -233,7 +324,7 @@ export function Dashboard() {
         )}
       </main>
       <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 py-5 text-sm text-slate-400">
-        Krikbuzz Live ? Simulated cricket
+        Krikbuzz Live · Simulated cricket
         <button
           className="flex items-center gap-2"
           onClick={() => void health.refetch()}
@@ -242,7 +333,7 @@ export function Dashboard() {
           API{" "}
           <span>
             {health.isPending
-              ? "Checking?"
+              ? "Checking…"
               : health.isError
                 ? "Retry"
                 : "Healthy"}

@@ -1,3 +1,5 @@
+import { claim, startWorker } from "../src/ai/worker.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
@@ -36,6 +38,9 @@ async function main() {
   const server = createServer();
   const hub = attachHub(server, () => db, "http://localhost");
   const clients: WebSocket[] = [];
+  let stopAi: (() => Promise<void>) | undefined;
+  let generated = 0;
+  const duration: number[] = [];
   let stop: (() => Promise<void>) | undefined;
   try {
     await seed(db);
@@ -69,9 +74,13 @@ async function main() {
         const at = performance.now();
         const data = JSON.parse(raw.toString());
         if (
-          ["match_update", "prediction_update", "leaderboard"].includes(
-            data.type,
-          )
+          [
+            "match_update",
+            "prediction_update",
+            "leaderboard",
+            "commentary",
+            "innings_summary",
+          ].includes(data.type)
         )
           return;
         const parsed = BallEventSchema.safeParse(data);
@@ -99,6 +108,42 @@ async function main() {
     await Promise.all(last.map((_, index) => connect(index)));
     await until(() => hub.metrics.active === 50);
     console.log("50 clients connected at common watermark");
+    stopAi = startWorker(
+      db,
+      async (_instruction, facts, signal) => {
+        await delay(350, undefined, { signal });
+        const data = facts as { choices: string[]; highlights?: string[] };
+        return data.highlights
+          ? { summary: data.choices[0], highlights: data.highlights }
+          : { commentary: data.choices[0] };
+      },
+      (event) => {
+        if (event.type === "commentary") {
+          generated++;
+          if (
+            event.matchId === "demo" &&
+            event.ballSeq > base &&
+            event.ballSeq <= base + 20
+          )
+            duration.push(performance.now() - times[event.ballSeq - base - 1]!);
+        }
+        hub.publishAi(event);
+      },
+      1,
+      undefined,
+      async () => {
+        // Keep unrelated fixture backlogs out of the measured workload.
+        const pending = await db.aiJob.findFirst({
+          where: {
+            status: "PENDING",
+            ball: { matchId: "demo", seq: { gt: base } },
+          },
+          orderBy: { availableAt: "asc" },
+          select: { id: true },
+        });
+        return pending ? claim(db, pending.id) : undefined;
+      },
+    );
     stop = schedule(
       async () => {
         if (times.length >= 25)
@@ -161,9 +206,23 @@ async function main() {
     await until(() => last.every((n) => n === base + 25));
     if (replayed !== 25 || duplicates + invalid + gaps + disordered)
       throw Error();
+    await until(() => duration.length === 20, 30000);
+    if (duration.some((value) => !Number.isFinite(value)))
+      throw Error("Invalid latency");
     console.log("5 returning clients recovered 25 missed deliveries");
   } finally {
     await stop?.();
+    await stopAi?.();
+    console.log(
+      "Mock worker committed commentary",
+      generated,
+      "measured",
+      duration.length,
+      "mean ms",
+      duration.length
+        ? duration.reduce((sum, v) => sum + v, 0) / duration.length
+        : "unavailable",
+    );
     for (const ws of clients) ws.terminate();
     hub.close();
     server.close();

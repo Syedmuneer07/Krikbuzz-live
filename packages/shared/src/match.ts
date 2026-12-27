@@ -1,3 +1,4 @@
+import { SummarySchema, CommentarySchema } from "./ai.js";
 import { z } from "zod";
 const count = z.int().nonnegative(),
   positive = count.positive();
@@ -11,6 +12,7 @@ const score = z.object({
 export const BallEventSchema = z
   .object({
     type: z.literal("ball"),
+    commentary: CommentarySchema.nullish(),
     seq: positive,
     matchId: z.string(),
     cycleNumber: positive,
@@ -101,6 +103,10 @@ export const MatchSummarySchema = z.object({
 });
 export const MatchScorecardSchema = MatchSummarySchema.extend({
   cards: z.array(card),
+  summaries: z.array(SummarySchema).optional(),
+  lastOver: z
+    .object({ inningsNumber: positive, over: positive, runs: count })
+    .optional(),
   result: MatchResultSchema.nullable(),
 });
 export const MatchSnapshotSchema = MatchScorecardSchema.extend({
