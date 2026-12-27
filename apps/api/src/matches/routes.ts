@@ -1,3 +1,8 @@
+import {
+  PredictionRequestSchema,
+  type PredictionSettlement,
+} from "@krikbuzz/shared";
+import { predictions, submit, leaderboard } from "./predictions.js";
 import { Router } from "express";
 import { once } from "node:events";
 import { z } from "zod";
@@ -19,10 +24,46 @@ const query = z.strictObject({ since: cursor });
 const manual = z.strictObject({ action: z.literal("step").optional() });
 export type Feed = {
   db: () => PrismaClient;
-  publish: (event: BallEvent) => void;
+  publish: (event: BallEvent, settlement?: PredictionSettlement) => void;
 };
 export function matchRoutes(feed: Feed, auth: AuthService, interval: number) {
   const router = Router();
+  router.get("/:id/leaderboard", async (req, res) => {
+    if (Object.keys(req.query).length) throw { status: 400 };
+    res
+      .set("Cache-Control", "no-store")
+      .json(await leaderboard(feed.db(), req.params.id));
+  });
+  router.use(
+    "/:id/predictions",
+    (_req, res, next) => {
+      res.set("Cache-Control", "no-store");
+      next();
+    },
+    authenticate(auth),
+    authorize("fan"),
+  );
+  router.get("/:id/predictions", async (req, res) => {
+    const query = z
+      .strictObject({ before: z.uuid().optional() })
+      .safeParse(req.query);
+    if (!query.success) throw { status: 400 };
+    res.json(
+      await predictions(
+        feed.db(),
+        req.params.id,
+        req.user!.id,
+        query.data.before,
+      ),
+    );
+  });
+  router.post("/:id/predictions", async (req, res) => {
+    const body = PredictionRequestSchema.safeParse(req.body);
+    if (!body.success || Object.keys(req.query).length) throw { status: 400 };
+    res
+      .status(201)
+      .json(await submit(feed.db(), req.params.id, req.user!.id, body.data));
+  });
   router.get("/", async (req, res) => {
     if (Object.keys(req.query).length) throw { status: 400 };
     res.json({ matches: await summaries(feed.db()) });
@@ -101,14 +142,14 @@ export function matchRoutes(feed: Feed, auth: AuthService, interval: number) {
             Number(req.headers["content-length"]) > 0))
       )
         throw { status: 400 };
-      const { ball } = await record(
+      const { ball, settlement } = await record(
         feed.db(),
         String(req.params.id),
         interval,
         true,
       );
       if (!ball) throw Error("Missing delivery");
-      feed.publish(ball);
+      feed.publish(ball, settlement);
       res.json(ball);
     },
   );

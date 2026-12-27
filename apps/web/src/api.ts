@@ -1,4 +1,8 @@
 import {
+  PredictionResponseSchema,
+  type PredictionRequest,
+} from "@krikbuzz/shared";
+import {
   AuthResponseSchema,
   MeSchema,
   type SignupRequest,
@@ -15,12 +19,13 @@ async function request<T>(
   path: `/api/${string}`,
   schema: { parse: (data: unknown) => T },
   signal?: AbortSignal,
-  body?: LoginRequest,
+  body?: LoginRequest | PredictionRequest,
 ) {
   if (!path.startsWith("/api/")) throw Error("Expected a local API path");
   const { token } = useSession.getState();
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (token && !body) headers.Authorization = "Bearer " + token;
+  if (token && (!body || !path.startsWith("/api/auth/")))
+    headers.Authorization = "Bearer " + token;
   if (body) headers["Content-Type"] = "application/json";
   const response = await fetch(path, {
     headers,
@@ -50,3 +55,16 @@ export const authApi = {
     request("/api/auth/signup", AuthResponseSchema, signal, data),
   me: (signal: AbortSignal) => getJson("/api/auth/me", MeSchema, signal),
 };
+
+export function predict(
+  matchId: string,
+  body: PredictionRequest,
+  signal: AbortSignal,
+) {
+  return request(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+    PredictionResponseSchema,
+    signal,
+    body,
+  );
+}

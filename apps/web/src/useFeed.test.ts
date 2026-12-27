@@ -1,3 +1,6 @@
+import { client } from "./session";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createElement, type ReactNode } from "react";
 // @vitest-environment jsdom
 import { it, expect, vi, afterEach } from "vitest";
 import { act, renderHook, cleanup } from "@testing-library/react";
@@ -65,7 +68,10 @@ afterEach(() => {
 function setup() {
   vi.useFakeTimers();
   vi.stubGlobal("WebSocket", Socket);
-  const hook = renderHook(() => useFeed(initial));
+  const hook = renderHook(() => useFeed(initial), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client, children }),
+  });
   act(() => vi.advanceTimersByTime(1));
   return hook;
 }

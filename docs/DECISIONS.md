@@ -29,3 +29,7 @@
 - A row deadline works across pooled connections and survives restart. Both automatic and manual writes use one serialized path.
 - A per-peer target sequence bounds memory during replay. Immutable rows let us fetch the missing payloads on demand.
 - A shared snapshot refresh avoids one scorecard read per fan. Reconciliation recovers missed notifications. Redis can later reduce discovery latency between processes.
+
+## Prediction settlement
+
+Use the over settlement timestamp as the idempotency guard. Group writes by bucket and aggregate rankings in PostgreSQL. Public notifications carry the over outcome and a refresh signal. Private picks stay behind Bearer authentication.

@@ -75,11 +75,11 @@ All primary keys are UUIDs except Match.id (stable text) and Innings.id (auto-in
 - ChatMessage stores approved text up to 500 characters. The match and timestamp index serves chat history. Discard rejected text before persistence.
 - AiJob has exactly one matching target. Unique nullable foreign keys prevent repeated commentary or summary jobs. The status and availableAt index supports due work. Future workers can claim rows using FOR UPDATE SKIP LOCKED, update attempts and lockedAt, then commit before invoking a provider. Store only sanitized errors.
 
-## Delivery transaction and future prediction boundary
+## Delivery transaction and prediction boundary
 
-**Delivery** — Within one PostgreSQL transaction, lock Match FOR UPDATE, atomically increment currentSeq with UPDATE RETURNING, then lock CricketOver FOR UPDATE. Transition OPEN to IN_PROGRESS before the first delivery, closing predictions. Insert the server-calculated ball and snapshot. Update innings and over aggregates, enqueue commentary and close the over if needed. Step 7 will settle predictions and record settledAt in the same transaction. Commit before broadcasting. Any failure rolls back allocation, ball and settlement together. Compute over display from quotient and remainder by six, never a stored decimal.
+**Delivery** — Within one PostgreSQL transaction, lock Match FOR UPDATE, atomically increment currentSeq with UPDATE RETURNING, then lock CricketOver FOR UPDATE. Transition OPEN to IN_PROGRESS before the first delivery, closing predictions. Insert the server-calculated ball and snapshot. Update innings and over aggregates, enqueue commentary and close the over if needed. The delivery transaction settles predictions and record settledAt in the same transaction. Commit before broadcasting. Any failure rolls back allocation, ball and settlement together. Compute over display from quotient and remainder by six, never a stored decimal.
 
-**Prediction** — Resolve the match and global innings ID, verify cycle membership, lock the requested over FOR UPDATE, recheck OPEN, insert the authenticated fan's bucket with no points, rely on the unique pair and commit. The same lock orders submission against the first delivery. A later service handles conflicts and calculates points on the server.
+**Prediction** — Resolve the match and global innings ID, verify cycle membership, lock the requested over FOR UPDATE, recheck OPEN, insert the authenticated fan's bucket with no points, rely on the unique pair and commit. The same lock orders submission against the first delivery. The prediction service handles conflicts and calculates points on the server.
 
 ## Testing
 

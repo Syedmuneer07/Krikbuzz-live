@@ -68,7 +68,12 @@ async function main() {
       ws.on("message", (raw) => {
         const at = performance.now();
         const data = JSON.parse(raw.toString());
-        if (data.type === "match_update") return;
+        if (
+          ["match_update", "prediction_update", "leaderboard"].includes(
+            data.type,
+          )
+        )
+          return;
         const parsed = BallEventSchema.safeParse(data);
         if (!parsed.success) {
           invalid++;
@@ -100,9 +105,9 @@ async function main() {
           return { ball: null, delay: 1000, transactionMs: 0, generationMs: 0 };
         return record(db, "demo", 2000);
       },
-      (ball) => {
+      (ball, settlement) => {
         times.push(performance.now());
-        hub.publish(ball);
+        hub.publish(ball, settlement);
       },
       (_, failed) => {
         if (failed) invalid++;

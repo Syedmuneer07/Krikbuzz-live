@@ -1,3 +1,4 @@
+import { Predictions, Leaderboard } from "./Predictions";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Radio, RefreshCw } from "lucide-react";
@@ -205,7 +206,11 @@ export function Dashboard() {
                     <CurrentOver over={card.currentOver} />
                     {active && <Players card={active} />}
                   </div>
-                  <Feed balls={recent} />
+                  <div className="grid min-w-0 gap-4">
+                    <Predictions match={card} />
+                    <Leaderboard matchId={card.id} />
+                    <Feed balls={recent} />
+                  </div>
                 </div>
               ) : tab === 1 ? (
                 <div className="grid gap-4 lg:grid-cols-2">

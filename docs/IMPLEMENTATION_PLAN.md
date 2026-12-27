@@ -5,8 +5,8 @@
 3. Authentication — signup, login, profile, Bearer tokens, database roles and browser integration. Complete.
 4. Cricket engine — authoritative scoring and ball contracts. Complete.
 5. Simulator — continuous demo cycles and durable sequence allocation. Complete.
-6. WebSocket and replay — ordered catch-up, live homepage and reconnect tests. Current scope ends here.
-7. Predictions and leaderboard — unique entries and transactional settlement.
+6. WebSocket and replay — ordered catch-up, live homepage and reconnect tests. Complete.
+7. Predictions and leaderboard — unique entries and transactional settlement. Current scope ends here.
 8. Chat and moderation — message handling and moderation decisions.
 9. AI commentary and grounded Q&A — asynchronous generation against persisted facts.
 10. Frontend product implementation — match centre and fan interactions.

@@ -1,5 +1,6 @@
-import type { BallEvent } from "@krikbuzz/shared";
+import type { BallEvent, PredictionSettlement } from "@krikbuzz/shared";
 type Attempt = {
+  settlement?: PredictionSettlement;
   ball: BallEvent | null;
   delay: number;
   generationMs: number;
@@ -7,7 +8,7 @@ type Attempt = {
 };
 export function schedule(
   step: () => Promise<Attempt>,
-  publish: (ball: BallEvent) => void,
+  publish: (ball: BallEvent, settlement?: PredictionSettlement) => void,
   report: (stats: object, failed: boolean) => void,
   clock = () => performance.now(),
 ) {
@@ -22,12 +23,13 @@ export function schedule(
     const start = clock(),
       lag = Math.max(0, start - deadline);
     try {
-      const { ball, delay, transactionMs, generationMs } = await step();
+      const { ball, settlement, delay, transactionMs, generationMs } =
+        await step();
       failures = 0;
       deadline = start + delay;
       if (ball) {
         lastSeq = ball.seq;
-        publish(ball);
+        publish(ball, settlement);
         report(
           { lag, transactionMs, generationMs, lastSeq, failedAttempts },
           false,

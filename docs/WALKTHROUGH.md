@@ -84,3 +84,22 @@ Open the dashboard in two browser windows. Watch the same sequence arrive, take 
 20. **How are load latencies measured?** Publication and receipt use the same monotonic process clock. Only newly committed balls count.
 21. **How does admin stepping work?** Verify the Bearer token and current admin role, then use the same transaction with an explicit manual flag.
 22. **How do we preserve old score snapshots?** Immutable delivery fields store runs, wickets and legal balls after the event. Replay reads these fields independently of the current scoreboard.
+
+## Step 7 walkthrough
+
+1. **What identifies an over?** Its globally unique innings ID and one-based over number.
+2. **Who may predict?** A signed-in fan whose current role comes from PostgreSQL.
+3. **How is the account selected?** The verified Bearer subject identifies the user.
+4. **What prevents duplicate picks?** A unique user and over pair rejects the second insert.
+5. **How do concurrent submissions interact with scoring?** Both lock the match before the over. Submission checks OPEN under lock.
+6. **Does a wide lock the over?** Yes. The first delivery closes the window regardless of legality.
+7. **What counts toward the total?** All batter runs and extras recorded in the over.
+8. **What is the provisional scoring policy?** Exact picks earn ten, adjacent picks three and distant picks zero.
+9. **What happens on an early chase?** Settle the played over on its actual total and void the unused window.
+10. **How is settlement idempotent?** Only a completed over with null settledAt can be claimed.
+11. **What happens on rollback?** The final ball, sequence and awards roll back together.
+12. **How do rankings scale?** SQL groups settled entries by user before joining display names.
+13. **How are ties ordered?** Sort by points, exact hits and finally UUID.
+14. **How does a reconnect recover rankings?** The client refreshes REST queries when the socket opens.
+15. **Why are individual picks private?** The public socket reports only the winning bucket and a ranking refresh signal.
+16. **How do cycles affect points?** Rankings span the permanent match while each cycle receives new innings IDs.

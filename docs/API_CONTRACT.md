@@ -1,6 +1,6 @@
 # Competition contract
 
-GET /api/health is public and returns HTTP 200 with exactly `{"status":"ok"}`. GET /api/ready is also public. It returns HTTP 200 with `{"status":"ready","database":"connected"}` after a successful read-only probe or HTTP 503 with `{"status":"not_ready","database":"disconnected"}` when disabled, unavailable or timed out. Unknown API paths currently return JSON 404. Signup, login and current user are implemented. Match list, snapshot, scorecard, delivery history and admin step are implemented. Predictions, leaderboard, chat and questions remain planned. Protected calls require `Authorization: Bearer <token>`. Signup and login are public. Simulation requires an admin.
+GET /api/health is public and returns HTTP 200 with exactly `{"status":"ok"}`. GET /api/ready is also public. It returns HTTP 200 with `{"status":"ready","database":"connected"}` after a successful read-only probe or HTTP 503 with `{"status":"not_ready","database":"disconnected"}` when disabled, unavailable or timed out. Unknown API paths currently return JSON 404. Signup, login and current user are implemented. Match list, snapshot, scorecard, delivery history and admin step are implemented. Predictions and leaderboard are implemented. Chat and questions remain planned. Protected calls require `Authorization: Bearer <token>`. Signup and login are public. Simulation requires an admin.
 
 | Method and path                        | Required request                                | Required response              |
 | -------------------------------------- | ----------------------------------------------- | ------------------------------ |
@@ -9,7 +9,7 @@ GET /api/health is public and returns HTTP 200 with exactly `{"status":"ok"}`. G
 | GET /api/auth/me                       | Bearer token                                    | `{"user":{...}}`               |
 | GET /api/matches                       | —                                               | Match list                     |
 | GET /api/matches/:id/balls?since=<seq> | Last sequence seen                              | `{"balls":[...]}`              |
-| POST /api/matches/:id/predictions      | `{"innings":1,"over":1,"bucket":"0-5"}`         | Unspecified                    |
+| POST /api/matches/:id/predictions      | `{"innings":1,"over":1,"bucket":"0-5"}`         | Prediction object              |
 | GET /api/matches/:id/leaderboard       | —                                               | Rankings                       |
 | POST /api/matches/:id/chat             | `{"text":"..."}`                                | Unspecified                    |
 | POST /api/matches/:id/ask              | `{"question":"..."}`                            | `{"answer":"..."}`             |
@@ -27,11 +27,15 @@ The numeric innings field is the globally unique innings ID. Public roles are `f
 - GET /api/matches/:id/history?before=123 returns the preceding 30 deliveries at most, ascending, for older UI pages. Unknown matches return 404. Invalid cursor parameters return 400.
 - POST /api/matches/:id/simulate requires a Bearer admin. Send an empty body, {} or `{"action":"step"}`. Returns 200 with the committed ball event. Invalid action returns 400. Guests get 401 and fans 403. Manual requests are limited to 30 per minute per IP. No reset action exists.
 
+## Predictions and rankings
+
+POST /api/matches/:id/predictions accepts only the numeric innings ID, over and bucket from an authenticated fan. GET on the same path returns private paginated history. GET /api/matches/:id/leaderboard returns public settled rankings. See [prediction rules](PREDICTIONS.md) and [ranking fields](LEADERBOARD.md).
+
 ## Public WebSocket
 
 Connect to `/ws?matchId=<id>&since=<seq>`. Each delivery requires `type: "ball"` and an increasing integer `seq` scoped to its match. Replay strictly newer balls in ascending order before live events. The permanent `demo` match loops indefinitely with at least one delivery every three seconds and never resets its sequence.
 
-Active messages are ball and match_update. See [ordering and full protocol](WEBSOCKET.md) and packages/shared/src/match.ts. Commentary, scoreboard, prediction_update, leaderboard, chat, innings_summary and error remain reserved.
+Active messages are ball, match_update, prediction_update and leaderboard. See [ordering and full protocol](WEBSOCKET.md) and packages/shared/src/match.ts. Commentary, scoreboard, chat, innings_summary and error remain reserved.
 
 ## Errors
 

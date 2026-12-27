@@ -4,9 +4,9 @@ India AI Open, Round 2 · Full Stack Developer · Build. Deadline 27 December 20
 
 The competition calls for an always-running cricket demo, real-time scores and commentary, reliable replay, predictions, rankings, moderated chat and grounded AI answers. [Competition contract](docs/API_CONTRACT.md) · [Roadmap](docs/IMPLEMENTATION_PLAN.md)
 
-## Steps 4?6 status
+## Step 7 status
 
-The public match centre renders the demo scoreboard, scorecard and delivery feed from a PostgreSQL snapshot and native WebSocket replay. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Server-authoritative scoring, looping simulation and public replay are implemented. Predictions, chat, rankings and AI generation are planned.
+The public match centre renders the demo scoreboard, scorecard and delivery feed from a PostgreSQL snapshot and native WebSocket replay. GET /api/ready separately probes PostgreSQL. The database schema, reviewed initial migration, development seed and isolated tests are in place. Signup, login, current profile and database-backed authorization are implemented. Server-authoritative scoring, looping simulation and public replay are implemented. Fans can predict the next open over and review private history. The public leaderboard updates after settlement. Chat and AI generation are planned.
 
 The npm workspaces form a modular monolith. React, Vite, Tailwind v4, React Router, TanStack Query, Zustand and Lucide power the browser. Express 5 uses Helmet, CORS and Pino. Both consume strict TypeScript and Zod contracts. The ws library is installed for later. Prisma 7 connects to Neon PostgreSQL through the pg adapter.
 
@@ -31,6 +31,10 @@ Follow [database setup](docs/DATABASE.md) on a verified development branch. Run 
 Use the default Vite port 5173 and API port 5000. To isolate another local instance, set WEB_PORT and PORT in the shell and set CLIENT_ORIGIN to the corresponding browser origin. Production should set CLIENT_ORIGIN to its public HTTPS origin. The public dashboard does not require login.
 
 See [scoring](docs/CRICKET_ENGINE.md), [scheduler](docs/SIMULATOR.md), [socket recovery](docs/WEBSOCKET.md) and [local load checks](docs/LOAD_TESTING.md). Use npm run test:db only on a verified test database, then npm run test:load on a dedicated local test server.
+
+## Predictions
+
+Sign in as a fan and select a runs bucket for the open over. The first delivery locks it. See [scoring and history](docs/PREDICTIONS.md) and [rankings](docs/LEADERBOARD.md).
 
 ## Fan accounts
 

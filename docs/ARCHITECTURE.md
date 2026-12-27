@@ -18,3 +18,5 @@ The [auth module](AUTHENTICATION.md) separates HTTP routes, service logic, passw
 4. For reconnect, subscribe and track the highest notified sequence before reading a committed high-water sequence. Fetch rows after since through that boundary in order. Ignore older duplicates, drain newer rows through the advanced watermark in order and then switch to live delivery. Refill gaps from PostgreSQL. Bound buffers and restart catch-up on overflow.
 5. Persist commentary and summary jobs separately from scoring. Workers can time out or retry without delaying balls. Ground answers in persisted match data. Keep moderation decisions isolated from delivery publication.
 6. Start with in-process notifications. When multiple instances need fan-out, put Redis behind a replaceable event bus. PostgreSQL remains the durable replay source even if a subscriber disconnects.
+
+Prediction submission and the simulator share match-first lock ordering. Settlement updates pending picks before commit. The event hub signals public ranking changes, while private history uses authenticated REST.

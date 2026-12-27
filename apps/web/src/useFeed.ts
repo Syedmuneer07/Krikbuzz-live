@@ -1,3 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  LeaderboardUpdateEventSchema,
+  PredictionResultEventSchema,
+} from "@krikbuzz/shared";
 import { useEffect, useState } from "react";
 import {
   BallEventSchema,
@@ -8,11 +13,14 @@ import {
 } from "@krikbuzz/shared";
 
 export function useFeed(initial?: MatchSnapshot) {
+  const client = useQueryClient();
   const [status, setStatus] = useState<ConnectionStatus>("Connecting");
   const [card, setCard] = useState<MatchSnapshot>();
   const [recent, setRecent] = useState<BallEvent[]>([]);
   useEffect(() => {
     if (!initial) return;
+    const refresh = () =>
+      void client.invalidateQueries({ queryKey: ["predictions", initial.id] });
     let last = initial.seq,
       attempt = 0,
       disposed = false;
@@ -20,6 +28,8 @@ export function useFeed(initial?: MatchSnapshot) {
       timer: number | undefined,
       watch: number | undefined;
     let windowBalls = initial.recent;
+    let lastSnapshot = initial;
+    let rankingRefreshAt = initial.seq;
     setCard(initial);
     setRecent(windowBalls);
     function cancel() {
@@ -58,7 +68,10 @@ export function useFeed(initial?: MatchSnapshot) {
       socket = ws;
       watch = window.setTimeout(retry, 20000);
       ws.onopen = () => {
-        if (socket === ws) setStatus("Catching up");
+        if (socket === ws) {
+          setStatus("Catching up");
+          refresh();
+        }
       };
       ws.onerror = () => {
         if (socket === ws) setStatus("Error");
@@ -70,11 +83,33 @@ export function useFeed(initial?: MatchSnapshot) {
         if (socket !== ws || disposed) return;
         try {
           const raw = JSON.parse(message.data);
+          if (raw.type === "prediction_update" || raw.type === "leaderboard") {
+            const event =
+              raw.type === "prediction_update"
+                ? PredictionResultEventSchema.parse(raw)
+                : LeaderboardUpdateEventSchema.parse(raw);
+            if (event.matchId !== initial!.id) throw Error();
+            if (event.type === "leaderboard") {
+              rankingRefreshAt = last;
+              refresh();
+            }
+            return;
+          }
           if (raw.type === "match_update") {
             const { snapshot } = MatchUpdateEventSchema.parse(raw);
             if (snapshot.id !== initial!.id || snapshot.seq > last)
               return retry();
             if (snapshot.seq < last) return;
+            // A reconciled ball can arrive without its original notification.
+            if (
+              rankingRefreshAt < snapshot.seq &&
+              (snapshot.innings !== lastSnapshot.innings ||
+                snapshot.currentOver?.number !==
+                  lastSnapshot.currentOver?.number)
+            ) {
+              refresh();
+            }
+            lastSnapshot = snapshot;
             setCard(snapshot);
             attempt = 0;
             window.clearTimeout(watch);
@@ -108,6 +143,6 @@ export function useFeed(initial?: MatchSnapshot) {
       window.removeEventListener("online", connect);
       window.removeEventListener("offline", offline);
     };
-  }, [initial]);
+  }, [initial, client]);
   return { status, card: card ?? initial, recent };
 }

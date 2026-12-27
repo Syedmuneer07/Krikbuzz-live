@@ -2,7 +2,13 @@ import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { z } from "zod";
-import type { BallEvent, MatchUpdateEvent } from "@krikbuzz/shared";
+import type {
+  BallEvent,
+  MatchUpdateEvent,
+  PredictionSettlement,
+  PredictionResultEvent,
+  LeaderboardUpdateEvent,
+} from "@krikbuzz/shared";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { history, snapshot, watermark } from "../matches/read.js";
 import { cursor } from "../matches/routes.js";
@@ -113,19 +119,34 @@ export function attachHub(
       peer.socket.close(1011, "Replay unavailable");
     }
   }
-  function publish(ball: BallEvent) {
+  function publish(ball: BallEvent, settlement?: PredictionSettlement) {
     const room = rooms.get(ball.matchId);
     if (!room) return;
     const start = performance.now(),
       text = JSON.stringify(ball);
     room.highest = Math.max(room.highest, ball.seq);
     metrics.lastSeq = room.highest;
+    const result =
+      settlement &&
+      JSON.stringify({
+        type: "prediction_update",
+        ...settlement,
+      } satisfies PredictionResultEvent);
+    const ranking =
+      result &&
+      JSON.stringify({
+        type: "leaderboard",
+        matchId: ball.matchId,
+      } satisfies LeaderboardUpdateEvent);
     for (const peer of room.peers) {
       if (peer.last >= ball.seq) continue;
       peer.target = Math.max(peer.target, ball.seq);
       if (peer.busy) continue;
       if (peer.last + 1 === ball.seq) {
-        if (send(peer, text)) peer.last = ball.seq;
+        if (send(peer, text)) {
+          peer.last = ball.seq;
+          if (result && ranking && send(peer, result)) send(peer, ranking);
+        }
       } else void catchUp(ball.matchId, room, peer);
     }
     metrics.broadcastMs = performance.now() - start;

@@ -1,3 +1,4 @@
+import { settle } from "../matches/predictions.js";
 import type {
   PrismaClient,
   Prisma,
@@ -161,7 +162,8 @@ export async function record(
           }),
         },
       });
-      // Step 7 settlement belongs here, under the same over lock.
+      const settlement =
+        inningsEnd || overEnd ? await settle(tx, over.id, now) : undefined;
       const nextBowler = bowler(bowl, number + 1).id;
       await tx.innings.update({
         where: { id: i.id },
@@ -214,6 +216,14 @@ export async function record(
       const participant = (id: string) =>
         teams.flatMap((t) => t.players).find((p) => p.id === id)!;
       return {
+        settlement: settlement && {
+          ...settlement,
+          matchId,
+          cycleNumber: cycle.cycleNumber,
+          innings: i.id,
+          inningsNumber: i.inningsNumber,
+          over: number,
+        },
         ball: event({
           ...saved,
           striker: participant(saved.strikerId),
